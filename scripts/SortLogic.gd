@@ -63,22 +63,39 @@ static func is_solved(state: Array) -> bool:
 	return true
 
 
-## Builds a level by random one-bead moves from the solved board.
-## Every move is reversible, so the reversed sequence is always a solution.
-## Returns {"state": Array, "moves": int}; `moves` is an upper bound on the best answer.
+## True when the move `from -> to` can be undone by a legal move `to -> from`.
+## After the top bead leaves `from`, that string must be empty or show the same colour.
+static func _reversible(state: Array, from: int, to: int) -> bool:
+	var src: Array = state[from]
+	if src.size() == 1:
+		return true
+	return src[src.size() - 2] == src.back()
+
+
+## Builds a level by random moves from the solved board. Only reversible moves are used,
+## so reversing the sequence always solves the board.
+## Returns {"state": Array, "moves": int, "solution": Array of [from, to]}.
 static func scramble(colours: int, wanted_moves: int, seed_value: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var state := make_solved(colours)
-	var done := 0
+	var applied := []
 	var tries := 0
-	while (done < wanted_moves or is_solved(state)) and tries < wanted_moves * 200:
+	while (applied.size() < wanted_moves or is_solved(state)) and tries < wanted_moves * 400:
 		tries += 1
 		var from := rng.randi_range(0, state.size() - 1)
 		var to := rng.randi_range(0, state.size() - 1)
-		if move(state, from, to):
-			done += 1
-	return {"state": state, "moves": done}
+		if can_move(state, from, to) and _reversible(state, from, to):
+			move(state, from, to)
+			if is_solved(state):
+				# This step would finish the level early: take it back and try another.
+				move(state, to, from)
+			else:
+				applied.append([from, to])
+	var solution := []
+	for i in range(applied.size() - 1, -1, -1):
+		solution.append([applied[i][1], applied[i][0]])
+	return {"state": state, "moves": applied.size(), "solution": solution}
 
 
 ## Breadth-first search for the fewest moves to solve. Returns -1 if none is found

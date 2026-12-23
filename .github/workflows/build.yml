@@ -62,8 +62,20 @@ jobs:
           unzip -q templates.tpz -d templates_tmp
           mv templates_tmp/templates/* ~/.local/share/godot/export_templates/4.8.stable/
 
-      - name: Self-test (must pass)
-        run: godot --headless --path . -s res://tests/SelfTest.gd
+      - name: Self-test and integration test (must pass)
+        run: |
+          set -o pipefail
+          run_test() {
+            # Godot can print a script error and still exit 0, so also scan the log.
+            godot --headless --path . "$1" 2>&1 | tee /tmp/test.log
+            code=${PIPESTATUS[0]}
+            if [ "$code" -ne 0 ]; then echo "Test exited with $code"; exit 1; fi
+            if grep -qE "SCRIPT ERROR|Parse Error|Compile Error|^ERROR:|^FAIL" /tmp/test.log; then
+              echo "Test log contains an error or failure"; exit 1
+            fi
+          }
+          run_test res://tests/SelfTest.tscn
+          run_test res://tests/IntegrationTest.tscn
 
       - name: Export test APK
         run: |

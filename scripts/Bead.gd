@@ -1,0 +1,129 @@
+extends Node2D
+## One glass bead: its colour and pattern, tween movement, landing squash,
+## and the selected / hovered look. Drawn in code, so no sprite files are needed yet.
+
+const RADIUS := 26.0
+
+## Pattern per colour id, matching the reference art (0 silver check, 1 gold star, ...).
+const PATTERNS := ["check", "star", "leaf", "swirl", "gem", "drop", "moon"]
+
+var color_id := 0
+var pattern_type := "check"
+var current_column := -1
+var target_pos := Vector2.ZERO
+var skin := "classic"
+var selected := false
+var hovered := false
+
+var _move_tween: Tween
+var _squash_tween: Tween
+
+
+func setup(p_colour: int, p_skin: String, p_column: int) -> void:
+	color_id = p_colour
+	skin = p_skin
+	pattern_type = PATTERNS[p_colour % PATTERNS.size()]
+	current_column = p_column
+	queue_redraw()
+
+
+## Colour for a bead of `colour_id` in skin `skin_id`. Falls back to the classic palette.
+static func colour_for(skin_id: String, colour_id: int) -> Color:
+	var palette: Array = _palette(skin_id)
+	return palette[colour_id % palette.size()]
+
+
+static func _palette(skin_id: String) -> Array:
+	match skin_id:
+		"sweet_candy":
+			return [Color("#ffb3c7"), Color("#fff07a"), Color("#8ee3a1"), Color("#ffc27a"),
+				Color("#ff7a9a"), Color("#8ec5ff"), Color("#c9a3ff")]
+		"neon_cyber":
+			return [Color("#c8fbff"), Color("#fff44f"), Color("#39ff88"), Color("#ff8c2b"),
+				Color("#ff2e6e"), Color("#2b8cff"), Color("#b04bff")]
+		_:
+			return [Color("#e8eef5"), Color("#ffd93d"), Color("#4fbf6a"), Color("#ff9f43"),
+				Color("#ff5b5b"), Color("#4d96ff"), Color("#9b6bff")]
+
+
+## Glides to `pos` (local to the column). Returns the tween so callers can chain on it.
+func move_to(pos: Vector2, duration: float = 0.28) -> Tween:
+	target_pos = pos
+	if _move_tween and _move_tween.is_valid():
+		_move_tween.kill()
+	_move_tween = create_tween()
+	# EASE_OUT + TRANS_SINE: fast start, soft landing, like a bead settling on a cord.
+	_move_tween.tween_property(self, "position", pos, duration) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	return _move_tween
+
+
+## Squash on landing: Vector2(1.15, 0.85) springs back to Vector2(1, 1).
+func land() -> void:
+	scale = Vector2(1.15, 0.85)
+	if _squash_tween and _squash_tween.is_valid():
+		_squash_tween.kill()
+	_squash_tween = create_tween()
+	# TRANS_BACK overshoots a little, which reads as a tactile "tock".
+	_squash_tween.tween_property(self, "scale", Vector2.ONE, 0.32) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func set_selected(value: bool) -> void:
+	selected = value
+	queue_redraw()
+
+
+func set_hovered(value: bool) -> void:
+	hovered = value
+	queue_redraw()
+
+
+func _draw() -> void:
+	var base := colour_for(skin, color_id)
+	draw_circle(Vector2.ZERO, RADIUS + 1.5, base.darkened(0.45))   # rim
+	draw_circle(Vector2.ZERO, RADIUS, base)                        # body
+	draw_circle(Vector2(-RADIUS * 0.32, -RADIUS * 0.32), RADIUS * 0.28, Color(1, 1, 1, 0.5))  # gloss
+	_draw_pattern(base.darkened(0.55))
+	if selected:
+		draw_arc(Vector2.ZERO, RADIUS + 5.0, 0.0, TAU, 40, Color(1.0, 0.95, 0.5, 0.95), 3.0)
+	elif hovered:
+		draw_arc(Vector2.ZERO, RADIUS + 4.0, 0.0, TAU, 40, Color(1, 1, 1, 0.6), 2.0)
+
+
+func _draw_pattern(ink: Color) -> void:
+	match pattern_type:
+		"check":
+			draw_polyline(PackedVector2Array([Vector2(-10, 0), Vector2(-3, 7), Vector2(10, -7)]), ink, 4.0)
+		"star":
+			draw_colored_polygon(_star(11.0, 5.0, 5), ink)
+		"leaf":
+			draw_colored_polygon(_ellipse(12.0, 7.0, 24, PI / 4.0), ink)
+		"swirl":
+			draw_arc(Vector2.ZERO, 8.0, 0.0, PI * 1.8, 24, ink, 3.0)
+		"gem":
+			draw_colored_polygon(PackedVector2Array([Vector2(0, -12), Vector2(9, 0), Vector2(0, 12), Vector2(-9, 0)]), ink)
+		"drop":
+			draw_colored_polygon(PackedVector2Array([Vector2(0, -13), Vector2(-7, 3), Vector2(7, 3)]), ink)
+			draw_circle(Vector2(0, 4), 7.0, ink)
+		"moon":
+			draw_arc(Vector2.ZERO, 10.0, PI * 0.5, PI * 1.5, 16, ink, 4.0)
+
+
+static func _star(outer: float, inner: float, points: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in points * 2:
+		var r := outer if i % 2 == 0 else inner
+		var a := -PI / 2.0 + float(i) * PI / float(points)
+		out.append(Vector2(cos(a), sin(a)) * r)
+	return out
+
+
+static func _ellipse(rx: float, ry: float, steps: int, rot: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in steps:
+		var t := TAU * float(i) / float(steps)
+		var x := cos(t) * rx
+		var y := sin(t) * ry
+		out.append(Vector2(x * cos(rot) - y * sin(rot), x * sin(rot) + y * cos(rot)))
+	return out
