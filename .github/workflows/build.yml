@@ -1,0 +1,66 @@
+# Builds only on purpose: a version tag (v*) or a manual run. No build on every push,
+# so private-repo minutes last. Test APK goes to the tag's release page. No artifacts.
+name: build
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.8-stable"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Cache Godot and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/bin/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-linux
+
+      - name: Install Godot and export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}"
+          curl -sSLo godot.zip "${base}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -sSLo templates.tpz "${base}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          sudo chmod +x /usr/local/bin/godot
+          mkdir -p ~/.local/share/godot/export_templates/4.8.stable
+          unzip -q templates.tpz -d templates_tmp
+          mv templates_tmp/templates/* ~/.local/share/godot/export_templates/4.8.stable/
+
+      - name: Self-test (must pass)
+        run: godot --headless --path . -s res://tests/SelfTest.gd
+
+      - name: Export test APK
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/ballsort-test.apk
+
+      - name: Publish to tag release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/ballsort-test.apk
