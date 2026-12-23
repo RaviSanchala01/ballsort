@@ -27,8 +27,18 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Point Godot at the runner's Android SDK and JDK
+        run: |
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.8.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          EOF
+          echo "ANDROID_HOME=${ANDROID_HOME}"
+          ls "${ANDROID_HOME}/build-tools" || true
 
       - name: Cache Godot and export templates
         id: godot-cache
@@ -60,7 +70,9 @@ jobs:
           mkdir -p build
           godot --headless --path . --export-debug "Android" build/ballsort-test.apk
 
-      - name: Publish to tag release
+      - name: Publish to tag release (or test-build for a manual run)
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'test-build' }}
+          prerelease: ${{ github.ref_type != 'tag' }}
           files: build/ballsort-test.apk
