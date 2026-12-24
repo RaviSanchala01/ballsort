@@ -14,6 +14,7 @@ const MIN_GAP_SECONDS := 60.0        # never closer than this, whatever the dash
 const MAX_PER_DAY_CAP := 40          # never more than this many full-screen ads a day
 const TEST_AD_SECONDS := 3
 const SIGNAL_TIMEOUT := 30.0         # if the SDK never answers, let the player carry on
+const SDK_START_DELAY := 1.5         # seconds after launch before the ads SDK is started
 
 ## AdMob IDs. Release builds use Ball Sort's real units; debug builds use Google's public
 ## sample units, so testing never earns money and can't break the live units.
@@ -36,19 +37,34 @@ var _last_shown_unix := -1.0e9
 var _day := ""
 var _shown_today := 0
 var _native: Object = null
+var _ads_ready := false
 var _pending: Callable = Callable()
 var _pending_id := 0
 
 
+## Nothing touches the ads SDK while the game is starting. Showing the menu comes first;
+## the SDK is started a moment later, so a slow or failing SDK can never freeze startup.
 func _ready() -> void:
-	if Engine.has_singleton("SnugAds"):
-		_native = Engine.get_singleton("SnugAds")
-		_native.connect("interstitial_closed", _on_interstitial_done)
-		_native.connect("interstitial_failed", func(_msg): _on_interstitial_done())
-		_native.connect("reward_closed", _on_reward_closed)
-		_native.connect("reward_failed", func(_msg): _on_reward_closed(false))
-		_native.initializeAds()
-		_preload_all()
+	_start_sdk.call_deferred()
+
+
+func _start_sdk() -> void:
+	await get_tree().create_timer(SDK_START_DELAY).timeout
+	if not Engine.has_singleton("SnugAds"):
+		return                      # editor, tests or a desktop build: test cards are used
+	_native = Engine.get_singleton("SnugAds")
+	_native.connect("ads_ready", _on_ads_ready)
+	_native.connect("interstitial_closed", _on_interstitial_done)
+	_native.connect("interstitial_failed", func(_msg): _on_interstitial_done())
+	_native.connect("reward_closed", _on_reward_closed)
+	_native.connect("reward_failed", func(_msg): _on_reward_closed(false))
+	_native.initializeAds()
+
+
+## The SDK is up. Only now may ads be fetched: asking earlier can hang the app.
+func _on_ads_ready() -> void:
+	_ads_ready = true
+	_preload_all()
 
 
 ## The unit ID to use for `kind` ("banner", "interstitial", "rewarded", "app_open", "app").
@@ -62,15 +78,15 @@ func _unit(kind: String) -> String:
 
 
 func _preload_all() -> void:
-	if _native == null:
+	if _native == null or not _ads_ready:
 		return
 	_native.loadInterstitial(_unit("interstitial"))
 	_native.loadRewarded(_unit("rewarded"))
 
 
-## True when real AdMob ads are available on this build.
+## True when real AdMob ads are loaded and usable on this build.
 func has_real_ads() -> bool:
-	return _native != null
+	return _native != null and _ads_ready
 
 
 # --- Rules --------------------------------------------------------------------
@@ -129,6 +145,9 @@ func show_interstitial_then(level: int, done: Callable) -> void:
 		done.call()
 		return
 	if _native != null:
+		if not _ads_ready:
+			done.call()
+			return
 		if not _native.isInterstitialReady():
 			# Nothing loaded yet: never make the player wait, just fetch one for next time.
 			_native.loadInterstitial(_unit("interstitial"))
@@ -146,6 +165,9 @@ func show_interstitial_then(level: int, done: Callable) -> void:
 ## Rewarded video. `on_reward` runs only when the video completes and the reward is earned.
 func show_rewarded(reason: String, on_reward: Callable) -> void:
 	if _native != null:
+		if not _ads_ready:
+			_notice("Videos are still loading. Please try again in a moment.")
+			return
 		if not _native.isRewardedReady():
 			_native.loadRewarded(_unit("rewarded"))
 			_notice("No video is ready just now. Please try again in a moment.")

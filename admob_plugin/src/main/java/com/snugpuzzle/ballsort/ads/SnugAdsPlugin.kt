@@ -14,6 +14,8 @@ import org.godotengine.godot.Godot
 import org.godotengine.godot.plugin.GodotPlugin
 import org.godotengine.godot.plugin.SignalInfo
 import org.godotengine.godot.plugin.UsedByGodot
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 /**
  * Godot v2 Android plugin that shows real AdMob ads for Ball Sort.
@@ -33,6 +35,7 @@ class SnugAdsPlugin(godot: Godot) : GodotPlugin(godot) {
         private const val SIGNAL_REWARD_FAILED = "reward_failed"
     }
 
+    private val background: ExecutorService = Executors.newSingleThreadExecutor()
     private var interstitial: InterstitialAd? = null
     private var rewarded: RewardedAd? = null
     private var rewardEarned = false
@@ -47,14 +50,24 @@ class SnugAdsPlugin(godot: Godot) : GodotPlugin(godot) {
         SignalInfo(SIGNAL_REWARD_FAILED, String::class.java),
     )
 
-    /** Starts the ads SDK. Emits [SIGNAL_READY] when it is up. */
+    /**
+     * Starts the ads SDK and emits [SIGNAL_READY] when it is up.
+     *
+     * This runs on a background thread on purpose: the first initialise does disk and
+     * network work, and on the main thread it can freeze the game at startup.
+     */
     @UsedByGodot
     fun initializeAds() {
         val host = activity ?: return
-        host.runOnUiThread {
-            MobileAds.initialize(host) {
-                Log.i(TAG, "Mobile Ads SDK ready")
-                emitSignal(SIGNAL_READY)
+        background.execute {
+            try {
+                MobileAds.initialize(host) {
+                    Log.i(TAG, "Mobile Ads SDK ready")
+                    emitSignal(SIGNAL_READY)
+                }
+            } catch (error: Throwable) {
+                // An ad problem must never stop the game: report it and carry on.
+                Log.e(TAG, "Mobile Ads SDK failed to start", error)
             }
         }
     }
