@@ -73,7 +73,8 @@ jobs:
             godot --headless --path . "$1" 2>&1 | tee /tmp/test.log
             code=${PIPESTATUS[0]}
             if [ "$code" -ne 0 ]; then echo "Test exited with $code"; exit 1; fi
-            if grep -qE "SCRIPT ERROR|Parse Error|Compile Error|^ERROR:|^FAIL" /tmp/test.log; then
+            # "... at exit" lines are Godot's shutdown noise, not test failures.
+            if grep -v "at exit" /tmp/test.log | grep -qE "SCRIPT ERROR|Parse Error|Compile Error|^ERROR:|^FAIL"; then
               echo "Test log contains an error or failure"; exit 1
             fi
           }
