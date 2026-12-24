@@ -43,6 +43,8 @@ var _schedules: Array = []
 var _country_tiers: Dictionary = {}
 var _http: HTTPRequest
 var _busy := false
+## Tests switch this off so they never touch the network or the cache.
+var network_enabled := true
 
 
 func _ready() -> void:
@@ -56,7 +58,7 @@ func _ready() -> void:
 
 ## Asks the server for the newest settings. Silent on failure: the cache or defaults stay in use.
 func refresh(channel: String = "live") -> void:
-	if _busy:
+	if _busy or not network_enabled:
 		return
 	_busy = true
 	var url := BASE_URL % GAME
@@ -181,6 +183,8 @@ func _load_cache() -> void:
 
 
 func _save_cache(payload: Dictionary) -> void:
+	if not network_enabled:
+		return
 	var f := FileAccess.open(CACHE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(payload))
@@ -195,3 +199,16 @@ func int_value(key: String, default: int) -> int:
 func bool_value(key: String, default: bool) -> bool:
 	var v = values.get(key, default)
 	return bool(v) if v is bool else default
+
+
+## Test helper: forgets the cache and any server values, so the defaults apply.
+func reset_for_tests() -> void:
+	network_enabled = false
+	if FileAccess.file_exists(CACHE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(CACHE_PATH))
+	_base = DEFAULTS.duplicate()
+	_segments = []
+	_schedules = []
+	_country_tiers = {}
+	version = 0
+	_recompute()

@@ -21,6 +21,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	LiveOps.reset_for_tests()
 	GameManager.save_enabled = false
 	GameManager.inventory = {"undo": 3, "extra_rope": 1, "freeze": 2, "shuffle": 1}
 	var main = MainScript.new()

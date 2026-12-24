@@ -22,6 +22,7 @@ func _wait(seconds: float) -> void:
 
 
 func _run() -> void:
+	LiveOps.reset_for_tests()
 	GameManager.save_enabled = false
 	GameManager.rate_done = true
 	GameManager.coins = 4500

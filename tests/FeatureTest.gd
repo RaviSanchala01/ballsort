@@ -24,6 +24,9 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	LiveOps.reset_for_tests()
+	GameManager.rate_done = false
+	GameManager.rate_next_level = -1
 	_test_catalog()
 	_test_difficulty()
 	_test_daily()
