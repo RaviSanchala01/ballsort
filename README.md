@@ -39,9 +39,15 @@ Tap a string to pick it up, then tap another string to drop the top bead on it. 
 - [x] Difficulty: 2 to 10 colours over the first 16 levels, a harder time limit every fifth level, 60 levels.
 - [x] Live Ops client (fetch with 5 s timeout, offline cache, resolver ported from the guide). Game id `ballsort` must be added to the snug-liveops dashboard before it returns anything.
 - [x] Rating prompt (first at level 5, then every 5 levels, after a 2-star win or better).
-- [~] Ads: full-screen and rewarded ads are TEST cards with the guard rules final. Real AdMob needs the plugin and unit IDs.
+- [x] Ads: real AdMob via the Snug Ads Android module (admob_plugin/). Debug builds serve Google's TEST ads, release builds serve Ball Sort's real units. Banner and app-open units exist but are not placed yet.
 - [~] In-app purchases: TEST purchases only. Real Play Billing needs the plugin and Play Console products.
 - [ ] Firebase Remote Config A/B tests: needs the Firebase plugin and google-services.json.
+
+## Android ad module
+`admob_plugin/` is a Godot v2 Android plugin (Kotlin) wrapping the Google Mobile Ads SDK.
+CI builds it to `android/plugins/SnugAds.aar` before exporting; the Android export uses a Gradle build.
+The game falls back to test cards wherever the plugin is absent (editor, tests, desktop).
+Never tap real ads in your own release build: use the debug APK, which serves Google's test ads.
 
 ## Tests
 - `tests/SelfTest.tscn`: rules, levels, economy, board replay.
