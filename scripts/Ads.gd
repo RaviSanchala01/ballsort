@@ -1,14 +1,19 @@
 extends Node
 ## Ads (autoload "Ads"). Decides when a full-screen ad may show and runs the rewarded flow.
 ##
-## TEST BUILD: the ads are simulated with a full-screen test card, so the rules and
-## rewards can be tried on a phone. Real AdMob ads need the AdMob plugin and the
-## game's ad unit IDs (see the Project notes). The guard rules are already final.
+## On a phone the real AdMob ads come from the "SnugAds" Android plugin (admob_plugin/).
+## Anywhere that plugin is missing (the editor, the tests, a desktop build) the same flow runs
+## against a simple test card, so the game is always playable and testable.
+##
+## The rules live here, never in the plugin: when an ad may show, the minimum gap and the
+## daily cap are enforced in game code, as the studio guide requires.
 
 const UI = preload("res://scripts/UI.gd")
+
 const MIN_GAP_SECONDS := 60.0        # never closer than this, whatever the dashboard says
 const MAX_PER_DAY_CAP := 40          # never more than this many full-screen ads a day
 const TEST_AD_SECONDS := 3
+const SIGNAL_TIMEOUT := 30.0         # if the SDK never answers, let the player carry on
 
 ## AdMob IDs. Release builds use Ball Sort's real units; debug builds use Google's public
 ## sample units, so testing never earns money and can't break the live units.
@@ -27,16 +32,48 @@ const SAMPLE_IDS := {
 	"app_open": "ca-app-pub-3940256099942544/9257395921",
 }
 
+var _last_shown_unix := -1.0e9
+var _day := ""
+var _shown_today := 0
+var _native: Object = null
+var _pending: Callable = Callable()
+var _pending_id := 0
+
+
+func _ready() -> void:
+	if Engine.has_singleton("SnugAds"):
+		_native = Engine.get_singleton("SnugAds")
+		_native.connect("interstitial_closed", _on_interstitial_done)
+		_native.connect("interstitial_failed", func(_msg): _on_interstitial_done())
+		_native.connect("reward_closed", _on_reward_closed)
+		_native.connect("reward_failed", func(_msg): _on_reward_closed(false))
+		_native.initializeAds()
+		_preload_all()
+
 
 ## The unit ID to use for `kind` ("banner", "interstitial", "rewarded", "app_open", "app").
 static func unit_id(kind: String, debug_build: bool) -> String:
 	var table := SAMPLE_IDS if debug_build else RELEASE_IDS
 	return table.get(kind, "")
 
-var _last_shown_unix := -1.0e9
-var _day := ""
-var _shown_today := 0
 
+func _unit(kind: String) -> String:
+	return unit_id(kind, OS.is_debug_build())
+
+
+func _preload_all() -> void:
+	if _native == null:
+		return
+	_native.loadInterstitial(_unit("interstitial"))
+	_native.loadRewarded(_unit("rewarded"))
+
+
+## True when real AdMob ads are available on this build.
+func has_real_ads() -> bool:
+	return _native != null
+
+
+# --- Rules --------------------------------------------------------------------
 
 ## Clamps a gap to the studio minimum (the dashboard enforces it too).
 static func clamp_gap(seconds: float) -> float:
@@ -75,26 +112,108 @@ func interstitial_due(level: int, now_unix: float) -> bool:
 	return true
 
 
-## Shows a full-screen ad if one is due, then runs `done`. Otherwise runs `done` at once.
-func show_interstitial_then(level: int, done: Callable) -> void:
-	var now := Time.get_unix_time_from_system()
-	if not interstitial_due(level, now):
-		done.call()
-		return
-	_last_shown_unix = now
+func _count_shown() -> void:
+	_last_shown_unix = Time.get_unix_time_from_system()
 	var today := Time.get_date_string_from_system(true)
 	if today != _day:
 		_day = today
 		_shown_today = 0
 	_shown_today += 1
-	print("[TEST AD] full-screen ad shown after level %d" % level)
+
+
+# --- Full-screen ads ----------------------------------------------------------
+
+## Shows a full-screen ad if one is due, then runs `done`. Otherwise runs `done` at once.
+func show_interstitial_then(level: int, done: Callable) -> void:
+	if not interstitial_due(level, Time.get_unix_time_from_system()):
+		done.call()
+		return
+	if _native != null:
+		if not _native.isInterstitialReady():
+			# Nothing loaded yet: never make the player wait, just fetch one for next time.
+			_native.loadInterstitial(_unit("interstitial"))
+			done.call()
+			return
+		_count_shown()
+		_arm(done)
+		if not _native.showInterstitial():
+			_fire()
+		return
+	_count_shown()
 	_run_card("ADVERTISEMENT", false, done)
 
 
-## Rewarded video. `on_reward` runs only when the card completes and the player claims.
+## Rewarded video. `on_reward` runs only when the video completes and the reward is earned.
 func show_rewarded(reason: String, on_reward: Callable) -> void:
-	print("[TEST AD] rewarded video for: %s" % reason)
+	if _native != null:
+		if not _native.isRewardedReady():
+			_native.loadRewarded(_unit("rewarded"))
+			_notice("No video is ready just now. Please try again in a moment.")
+			return
+		_arm(on_reward)
+		if not _native.showRewarded():
+			_disarm()
+			_notice("The video could not be shown.")
+		return
 	_run_card("Reward video: %s" % reason, true, on_reward)
+
+
+## Remembers the callback for the next ad signal, with a timeout so play never stalls.
+func _arm(done: Callable) -> void:
+	_pending = done
+	_pending_id += 1
+	var id := _pending_id
+	get_tree().create_timer(SIGNAL_TIMEOUT).timeout.connect(func():
+		if _pending_id == id:
+			_fire())
+
+
+## Forgets the armed callback without running it (no ad shown, so no reward).
+func _disarm() -> void:
+	_pending = Callable()
+	_pending_id += 1
+
+
+## Runs the armed callback once, if it is still armed.
+func _fire() -> void:
+	var callback := _pending
+	_disarm()
+	if callback.is_valid():
+		callback.call()
+
+
+func _on_interstitial_done() -> void:
+	_fire()
+	if _native:
+		_native.loadInterstitial(_unit("interstitial"))
+
+
+func _on_reward_closed(earned: bool) -> void:
+	if earned:
+		_fire()
+	else:
+		_disarm()
+	if _native:
+		_native.loadRewarded(_unit("rewarded"))
+
+
+# --- Test card (used when the Android ad plugin is not present) ----------------
+
+## Small message panel, for when a real video is not ready.
+func _notice(message: String) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 60
+	get_tree().root.add_child(layer)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 22)
+	box.add_child(UI.label(message, 26, UI.INK))
+	var ok := UI.button("OK", UI.BLUE, 28, Vector2(360, 80))
+	ok.pressed.connect(func(): layer.queue_free())
+	box.add_child(ok)
+	var card := UI.panel(UI.CREAM, 28)
+	card.custom_minimum_size = Vector2(540, 0)
+	card.add_child(box)
+	layer.add_child(UI.centred(card))
 
 
 func _run_card(title: String, rewarded: bool, done: Callable) -> void:
@@ -125,7 +244,6 @@ func _run_card(title: String, rewarded: bool, done: Callable) -> void:
 		await get_tree().create_timer(1.0).timeout
 		button.text = "Please wait %d" % (TEST_AD_SECONDS - i - 1) if i < TEST_AD_SECONDS - 1 else ("CLAIM REWARD" if rewarded else "CLOSE")
 	button.disabled = false
-	button.modulate = Color.WHITE
 	button.add_theme_stylebox_override("disabled", UI.box(UI.GREEN))
 	button.add_theme_stylebox_override("normal", UI.box(UI.GREEN))
 	button.pressed.connect(func():

@@ -1,0 +1,9 @@
+[config]
+
+name="SnugAds"
+binary_type="local"
+binary="SnugAds.aar"
+
+[dependencies]
+
+remote=["com.google.android.gms:play-services-ads:23.6.0"]

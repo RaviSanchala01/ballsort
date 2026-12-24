@@ -1,0 +1,42 @@
+// Snug Ads: a Godot v2 Android plugin that wraps the Google Mobile Ads SDK.
+// Built in CI; the resulting .aar is copied to android/plugins/SnugAds.aar before the export.
+//
+// Both dependencies are compileOnly on purpose:
+//  - the Godot library is provided by the engine at runtime,
+//  - the ads SDK is pulled in by the app through android/plugins/SnugAds.gdap.
+// That keeps the .aar small and avoids duplicate classes in the final APK.
+
+plugins {
+    id 'com.android.library' version '8.6.0'
+    id 'org.jetbrains.kotlin.android' version '2.0.21'
+}
+
+android {
+    namespace 'com.snugpuzzle.ballsort.ads'
+    compileSdk 35
+
+    defaultConfig {
+        minSdk 24
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+}
+
+dependencies {
+    // Override with -PgodotVersion=... if the engine version changes.
+    compileOnly "org.godotengine:godot:${project.findProperty('godotVersion') ?: '4.7.0.stable'}"
+    compileOnly "com.google.android.gms:play-services-ads:${project.findProperty('adsVersion') ?: '23.6.0'}"
+}

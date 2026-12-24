@@ -78,10 +78,19 @@ jobs:
           run_test res://tests/IntegrationTest.tscn
           run_test res://tests/FeatureTest.tscn
 
+      - name: Build the Snug Ads Android module
+        run: |
+          cd admob_plugin
+          gradle wrapper --gradle-version 8.10
+          ./gradlew --no-daemon assembleRelease
+          mkdir -p ../android/plugins
+          cp build/outputs/aar/*-release.aar ../android/plugins/SnugAds.aar
+          ls -la ../android/plugins/
+
       - name: Export test APK
         run: |
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/ballsort-test.apk
+          godot --headless --path . --install-android-build-template --export-debug "Android" build/ballsort-test.apk
 
       - name: Publish to tag release (or test-build for a manual run)
         uses: softprops/action-gh-release@v2

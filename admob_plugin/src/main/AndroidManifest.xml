@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Declares the Godot v2 plugin class and the AdMob app ID. Both entries are merged
+     into the game's manifest when the APK is built. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+
+        <meta-data
+            android:name="org.godotengine.plugin.v2.SnugAds"
+            android:value="com.snugpuzzle.ballsort.ads.SnugAdsPlugin" />
+
+        <!-- Ball Sort's real AdMob app ID. Ad UNIT ids are chosen at runtime:
+             debug builds use Google's sample units, release builds use the real ones. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-9516969566846714~9649485534" />
+
+    </application>
+
+</manifest>

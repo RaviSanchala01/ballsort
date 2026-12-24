@@ -4,3 +4,9 @@ build/
 *.aab
 *.import
 .DS_Store
+android/build/
+android/plugins/*.aar
+admob_plugin/.gradle/
+admob_plugin/gradle/
+admob_plugin/gradlew
+admob_plugin/gradlew.bat
