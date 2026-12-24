@@ -1,9 +1,9 @@
 package com.snugpuzzle.ballsort.ads
 
+import android.app.Activity
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Gravity
-import android.view.View
 import android.widget.FrameLayout
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
@@ -54,13 +54,21 @@ class SnugAdsPlugin(godot: Godot) : GodotPlugin(godot) {
 
     override fun getPluginName(): String = "SnugAds"
 
-    /** Godot lays this over the game view; the banner is parked inside it. */
-    override fun getPluginView(): View? {
-        val host = activity ?: return null
-        if (bannerHolder == null) {
-            bannerHolder = FrameLayout(host)
+    /**
+     * A transparent overlay above the game view that the banner sits in. Added straight to
+     * the activity rather than through an engine hook, so it does not depend on which
+     * version of the Godot library the plugin was built against.
+     */
+    private fun ensureHolder(host: Activity): FrameLayout {
+        var holder = bannerHolder
+        if (holder == null) {
+            holder = FrameLayout(host)
+            host.addContentView(holder, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT))
+            bannerHolder = holder
         }
-        return bannerHolder
+        return holder
     }
 
     override fun getPluginSignals(): MutableSet<SignalInfo> = mutableSetOf(
@@ -171,7 +179,7 @@ class SnugAdsPlugin(godot: Godot) : GodotPlugin(godot) {
         val host = activity ?: return
         host.runOnUiThread {
             try {
-                val holder = bannerHolder ?: return@runOnUiThread
+                val holder = ensureHolder(host)
                 if (banner?.adUnitId == unitId && banner?.parent != null) {
                     return@runOnUiThread                      // already showing this one
                 }
