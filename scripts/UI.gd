@@ -109,6 +109,37 @@ static func full_rect_dim(alpha: float = 0.55) -> ColorRect:
 	return d
 
 
+## Makes `c` cover the whole screen, now and after every viewport resize.
+##
+## Needed because a Control whose parent is not a Control (a plain Node or a CanvasLayer)
+## measures itself against the viewport, and on Android the viewport is still empty while
+## the screens are being built. Without this the control stays at zero size and everything
+## anchored inside it collapses into the top-left corner.
+static func fill_screen(c: Control) -> void:
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var viewport := c.get_viewport()
+	if viewport == null:
+		return
+	var apply := func():
+		if is_instance_valid(c):
+			c.position = Vector2.ZERO
+			c.size = viewport.get_visible_rect().size
+	apply.call()
+	viewport.size_changed.connect(apply)
+
+
+## A full-screen Control added to `parent` (usually a CanvasLayer), safe against resizes.
+## Put overlay contents inside this instead of straight onto the layer.
+static func screen_root(parent: Node) -> Control:
+	var root := Control.new()
+	# Passes clicks through: a full-screen holder must never swallow taps meant for the
+	# board below it. Overlays that should block input use full_rect_dim() inside.
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(root)
+	fill_screen(root)
+	return root
+
+
 static func centred(child: Control) -> CenterContainer:
 	var c := CenterContainer.new()
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

@@ -21,6 +21,7 @@ func _ready() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.visible = false
 	add_child(_root)
+	UI.fill_screen(_root)
 	_root.add_child(UI.full_rect_dim(0.55))
 
 	var box := VBoxContainer.new()

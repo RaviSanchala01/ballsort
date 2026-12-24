@@ -1,7 +1,8 @@
-extends Node
+extends Control
 ## Root and ScreenManager. Shows the menu, the board or the win / fail overlays according to
 ## GameManager.state. Also paints the equipped theme and offers the rating prompt after a win.
 
+const UI = preload("res://scripts/UI.gd")
 const Catalog = preload("res://scripts/Catalog.gd")
 const MainMenuScript = preload("res://scripts/MainMenu.gd")
 const BoardScript = preload("res://scripts/BoardManager.gd")
@@ -18,7 +19,10 @@ var _rate
 
 
 func _ready() -> void:
+	UI.fill_screen(self)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE   # taps belong to the screens inside
 	_bg = ColorRect.new()
+	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_bg)
 	_paint_theme()

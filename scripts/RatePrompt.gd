@@ -15,9 +15,7 @@ var _every := 5
 func _ready() -> void:
 	layer = 40
 	visible = false
-	var root := Control.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(root)
+	var root := UI.screen_root(self)
 	root.add_child(UI.full_rect_dim(0.6))
 
 	var box := VBoxContainer.new()

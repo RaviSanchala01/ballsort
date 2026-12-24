@@ -101,8 +101,7 @@ jobs:
             timeout 60 adb exec-out screencap -p > emulator-shot.png || true
             timeout 60 adb logcat -d > emulator-log.txt || true
             # A short, readable extract of what matters.
-            grep -iE "godot|snugads|AndroidRuntime|FATAL|ANR|ads|Exception|error" emulator-log.txt \
-              | tail -200 > emulator-summary.txt || true
+            grep -iE "godot|snugads|AndroidRuntime|FATAL|ANR|Exception|error" emulator-log.txt | tail -200 > emulator-summary.txt || true
             echo "=== SUMMARY ==="
             cat emulator-summary.txt
 

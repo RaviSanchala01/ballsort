@@ -226,6 +226,7 @@ func _notice(message: String) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 60
 	get_tree().root.add_child(layer)
+	var root := UI.screen_root(layer)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 22)
 	box.add_child(UI.label(message, 26, UI.INK))
@@ -235,26 +236,27 @@ func _notice(message: String) -> void:
 	var card := UI.panel(UI.CREAM, 28)
 	card.custom_minimum_size = Vector2(540, 0)
 	card.add_child(box)
-	layer.add_child(UI.centred(card))
+	root.add_child(UI.centred(card))
 
 
 func _run_card(title: String, rewarded: bool, done: Callable) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 60
 	get_tree().root.add_child(layer)
+	var root := UI.screen_root(layer)
 
 	var bg := ColorRect.new()
 	bg.color = Color(0.05, 0.05, 0.08, 0.96)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
-	layer.add_child(bg)
+	root.add_child(bg)
 
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 26)
 	var card := UI.panel(UI.CREAM, 28)
 	card.custom_minimum_size = Vector2(560, 0)
 	card.add_child(box)
-	layer.add_child(UI.centred(card))
+	root.add_child(UI.centred(card))
 
 	box.add_child(UI.label(title, 34, UI.INK))
 	box.add_child(UI.label("Test build: real ads come with AdMob", 22, UI.BROWN))

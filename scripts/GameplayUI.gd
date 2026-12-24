@@ -29,6 +29,7 @@ var _coins_label: Label
 var _banner: Label
 var _freeze_tint: ColorRect
 var _booster_buttons := {}
+var _root: Control
 var _banner_tween: Tween
 var _flash_t := 0.0
 
@@ -48,12 +49,17 @@ func setup(p_time_limit: float, colours: int, p_level: int) -> void:
 
 
 func _build() -> void:
+	# Everything lives inside a full-screen Control so the HUD is sized correctly
+	# even before the viewport reports its real size (Android).
+	_root = UI.screen_root(self)
+
 	# Freeze tint sits behind the rest of the HUD.
 	_freeze_tint = ColorRect.new()
 	_freeze_tint.color = Color(0.6, 0.85, 1.0, 0.12)
 	_freeze_tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_freeze_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_freeze_tint.visible = false
-	add_child(_freeze_tint)
+	_root.add_child(_freeze_tint)
 
 	_level_label = _label(Vector2(24, 22), 34, Color("#5a3d1e"))
 	_progress_label = _label(Vector2(24, 62), 26, STAR_COLOUR.darkened(0.3))
@@ -62,13 +68,15 @@ func _build() -> void:
 
 	var bar_bg := ColorRect.new()
 	bar_bg.color = Color(0, 0, 0, 0.15)
+	bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar_bg.position = Vector2(24, 96)
 	bar_bg.size = Vector2(DESIGN_WIDTH - 48.0, 22)
-	add_child(bar_bg)
+	_root.add_child(bar_bg)
 	_bar_fill = ColorRect.new()
+	_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar_fill.position = bar_bg.position
 	_bar_fill.size = bar_bg.size
-	add_child(_bar_fill)
+	_root.add_child(_bar_fill)
 
 	_coins_label = _label(Vector2(520, 18), 30, Color("#5a3d1e"))
 	_coins_label.size.x = 180.0
@@ -87,7 +95,7 @@ func _build() -> void:
 	margin.offset_bottom = -40.0
 	margin.add_theme_constant_override("margin_left", 24)
 	margin.add_theme_constant_override("margin_right", 24)
-	add_child(margin)
+	_root.add_child(margin)
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 12)
 	margin.add_child(bar)
@@ -105,7 +113,7 @@ func _label(pos: Vector2, font_size: int, colour: Color) -> Label:
 	l.position = pos
 	l.add_theme_font_size_override("font_size", font_size)
 	l.add_theme_color_override("font_color", colour)
-	add_child(l)
+	_root.add_child(l)
 	return l
 
 
