@@ -152,6 +152,9 @@ func _test_ads() -> void:
 	check("a longer gap is kept", AdsScript.clamp_gap(120.0) == 120.0)
 	check("daily ad cap is clamped to 40", AdsScript.clamp_daily_cap(200) == 40)
 	check("daily ad cap cannot go below zero", AdsScript.clamp_daily_cap(-3) == 0)
+	check("release builds use the Ball Sort interstitial unit", AdsScript.unit_id("interstitial", false) == "ca-app-pub-9516969566846714/3105771259")
+	check("debug builds use Google's sample units", AdsScript.unit_id("rewarded", true).begins_with("ca-app-pub-3940256099942544/"))
+	check("every ad kind has a release unit", AdsScript.unit_id("banner", false) != "" and AdsScript.unit_id("app_open", false) != "")
 
 
 func _test_purchases_and_rating() -> void:

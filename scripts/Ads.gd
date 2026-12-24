@@ -10,6 +10,29 @@ const MIN_GAP_SECONDS := 60.0        # never closer than this, whatever the dash
 const MAX_PER_DAY_CAP := 40          # never more than this many full-screen ads a day
 const TEST_AD_SECONDS := 3
 
+## AdMob IDs. Release builds use Ball Sort's real units; debug builds use Google's public
+## sample units, so testing never earns money and can't break the live units.
+const RELEASE_IDS := {
+	"app": "ca-app-pub-9516969566846714~9649485534",
+	"banner": "ca-app-pub-9516969566846714/6678184757",
+	"interstitial": "ca-app-pub-9516969566846714/3105771259",
+	"rewarded": "ca-app-pub-9516969566846714/4808222390",
+	"app_open": "ca-app-pub-9516969566846714/7608123042",
+}
+const SAMPLE_IDS := {
+	"app": "ca-app-pub-3940256099942544~3347511713",
+	"banner": "ca-app-pub-3940256099942544/6300978111",
+	"interstitial": "ca-app-pub-3940256099942544/1033173712",
+	"rewarded": "ca-app-pub-3940256099942544/5224354917",
+	"app_open": "ca-app-pub-3940256099942544/9257395921",
+}
+
+
+## The unit ID to use for `kind` ("banner", "interstitial", "rewarded", "app_open", "app").
+static func unit_id(kind: String, debug_build: bool) -> String:
+	var table := SAMPLE_IDS if debug_build else RELEASE_IDS
+	return table.get(kind, "")
+
 var _last_shown_unix := -1.0e9
 var _day := ""
 var _shown_today := 0
