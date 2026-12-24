@@ -37,6 +37,7 @@ var spacing := 80.0
 var rod_y := 326.0                 # set from the screen height in setup()
 var top_y := 340.0
 var cord_bottom := 660.0
+var bead_radius := 30.0
 var ended := false
 var selected := -1
 
@@ -78,6 +79,9 @@ func setup(p_level: int) -> void:
 	var cfg: Dictionary = GameManager.config_for_current(level)
 	colours = int(cfg.colours)
 	skin = GameManager.equipped_skin
+	# Beads grow to fill the space between cords, so boards with fewer cords read
+	# as chunky as the design rather than leaving gaps.
+	bead_radius = clampf(672.0 / float(colours + int(cfg.empty_tubes)) * 0.46, 28.0, 38.0)
 	var built: Dictionary = SortLogic.generate(colours, int(cfg.empty_tubes), int(cfg.seed))
 	par = int(built.moves)
 	solution = built.solution
@@ -89,8 +93,10 @@ func setup(p_level: int) -> void:
 		var col = ColumnScript.new()
 		add_child(col)
 		col.setup(i, -1, skin, SortLogic.CAPACITY, cord_bottom)
+		col.bead_gap = bead_radius * 2.2
 		for c in state[i]:
 			var bead = BeadScript.new()
+			bead.set_radius(bead_radius)
 			bead.setup(int(c), skin, i)
 			col.push_bead(bead, false)
 		columns.append(col)
@@ -109,11 +115,11 @@ func setup(p_level: int) -> void:
 
 func _layout(animated: bool) -> void:
 	var n := columns.size()
-	spacing = 640.0 / float(n)
+	spacing = 672.0 / float(n)
 	for i in n:
 		var col = columns[i]
 		col.index = i
-		var x := 40.0 + spacing * (float(i) + 0.5)
+		var x := 24.0 + spacing * (float(i) + 0.5)
 		var target_pos := Vector2(x, top_y)
 		if animated:
 			var tween := create_tween()
@@ -343,7 +349,8 @@ func add_extra_rope() -> bool:
 	extra_ropes += 1
 	var col = ColumnScript.new()
 	add_child(col)
-	col.setup(columns.size(), -1, skin, SortLogic.CAPACITY)
+	col.setup(columns.size(), -1, skin, SortLogic.CAPACITY, cord_bottom)
+	col.bead_gap = bead_radius * 2.2
 	columns.append(col)
 	_layout(true)
 	return true

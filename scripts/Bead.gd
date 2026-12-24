@@ -14,6 +14,7 @@ const SPRITE_NAMES := ["white", "gold", "green", "orange", "red", "blue", "purpl
 const Catalog = preload("res://scripts/Catalog.gd")
 const PATTERNS := ["check", "star", "leaf", "swirl", "gem", "drop", "moon", "heart", "bolt", "clover"]
 
+var radius := RADIUS          # the board enlarges this when the cords are far apart
 var color_id := 0
 var pattern_type := "check"
 var current_column := -1
@@ -25,6 +26,11 @@ var hovered := false
 var _sprite: Sprite2D
 var _move_tween: Tween
 var _squash_tween: Tween
+
+
+## Sets how big this bead is drawn, before setup().
+func set_radius(r: float) -> void:
+	radius = r
 
 
 func setup(p_colour: int, p_skin: String, p_column: int) -> void:
@@ -101,21 +107,21 @@ func _apply_sprite() -> void:
 	_sprite.texture = tex
 	_sprite.visible = tex != null
 	if tex != null:
-		_sprite.scale = Vector2.ONE * ((RADIUS + 2.0) * 2.0 / float(tex.get_width()))
+		_sprite.scale = Vector2.ONE * ((radius + 2.0) * 2.0 / float(tex.get_width()))
 		_sprite.modulate = Color.WHITE if classic else colour_for(skin, color_id).lightened(0.1)
 
 
 func _draw() -> void:
 	var base := colour_for(skin, color_id)
 	if _sprite == null or not _sprite.visible:
-		draw_circle(Vector2.ZERO, RADIUS + 1.5, base.darkened(0.45))   # rim
-		draw_circle(Vector2.ZERO, RADIUS, base)                        # body
-		draw_circle(Vector2(-RADIUS * 0.32, -RADIUS * 0.32), RADIUS * 0.28, Color(1, 1, 1, 0.5))
+		draw_circle(Vector2.ZERO, radius + 1.5, base.darkened(0.45))   # rim
+		draw_circle(Vector2.ZERO, radius, base)                        # body
+		draw_circle(Vector2(-radius * 0.32, -radius * 0.32), radius * 0.28, Color(1, 1, 1, 0.5))
 		_draw_pattern(base.darkened(0.55))
 	if selected:
-		draw_arc(Vector2.ZERO, RADIUS + 5.0, 0.0, TAU, 40, Color(1.0, 0.95, 0.5, 0.95), 3.0)
+		draw_arc(Vector2.ZERO, radius + 5.0, 0.0, TAU, 40, Color(1.0, 0.95, 0.5, 0.95), 3.0)
 	elif hovered:
-		draw_arc(Vector2.ZERO, RADIUS + 4.0, 0.0, TAU, 40, Color(1, 1, 1, 0.6), 2.0)
+		draw_arc(Vector2.ZERO, radius + 4.0, 0.0, TAU, 40, Color(1, 1, 1, 0.6), 2.0)
 
 
 func _draw_pattern(ink: Color) -> void:

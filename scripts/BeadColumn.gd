@@ -13,6 +13,7 @@ const WILDCARD_ROPE := Color("#8c7a66")
 const GLOW_SECONDS := 1.2
 
 var bottom_y := BOTTOM_Y     # the board stretches this to fit the screen
+var bead_gap := BEAD_GAP     # matched to the bead size the board chose
 var index := 0
 var capacity := 4
 var target_colour := -1
@@ -128,7 +129,7 @@ func rope_colour() -> Color:
 
 
 func slot_position(i: int) -> Vector2:
-	return Vector2(0.0, bottom_y - float(i) * BEAD_GAP)
+	return Vector2(0.0, bottom_y - float(i) * bead_gap)
 
 
 func top_bead() -> Node:
