@@ -53,10 +53,12 @@ func _ready() -> void:
 
 
 ## Colour of the rope itself: the target colour, or grey for a wildcard rope.
+## Any colour may be collected on any cord, so the cord takes its tint from the beads
+## hanging on it and stays neutral while empty.
 func rope_colour() -> Color:
-	if target_colour < 0:
+	if beads.is_empty():
 		return WILDCARD_ROPE
-	return BeadScript.colour_for(skin, target_colour)
+	return BeadScript.colour_for(skin, beads[0].color_id).lerp(WILDCARD_ROPE, 0.15)
 
 
 func slot_position(i: int) -> Vector2:
@@ -114,7 +116,7 @@ func is_complete() -> bool:
 	for b in beads:
 		if b.color_id != colour:
 			return false
-	return target_colour < 0 or colour == target_colour
+	return true
 
 
 ## Rope sways when a bead is lifted or lands. Pivot is the cap, so the swing is natural.

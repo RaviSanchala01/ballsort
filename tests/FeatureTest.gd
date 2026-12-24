@@ -37,9 +37,9 @@ func _run() -> void:
 	get_tree().quit(failures)
 
 
-## Replays a stored solution on a fresh copy of the scramble and reports whether it solves.
-func _solvable(colours: int, moves: int, seed_value: int) -> bool:
-	var built: Dictionary = SortLogic.scramble(colours, moves, seed_value)
+## Replays a generated level's stored solution and reports whether it really solves.
+func _solvable(colours: int, empty_tubes: int, seed_value: int) -> bool:
+	var built: Dictionary = SortLogic.generate(colours, empty_tubes, seed_value)
 	var state: Array = SortLogic.copy(built.state)
 	for m in built.solution:
 		if not SortLogic.move(state, int(m[0]), int(m[1])):
@@ -54,7 +54,7 @@ func _test_catalog() -> void:
 			all_long = false
 	check("every skin has at least 10 bead colours", all_long)
 	check("there are seven skins", Catalog.SKINS.size() == 7)
-	check("bead patterns cover 10 colours", Bead.PATTERNS.size() >= GameManagerScript.MAX_COLOURS)
+	check("there is a distinct bead pattern per colour", Bead.PATTERNS.size() >= GameManagerScript.MAX_COLOURS)
 	check("palette returns Colour values", Catalog.palette("classic")[0] is Color)
 	check("unknown skin falls back to classic", Catalog.palette("nope").size() == 10)
 	check("three themes including the free one", Catalog.THEMES.size() == 3 and Catalog.THEMES.wood.price == 0)
@@ -68,21 +68,32 @@ func _test_difficulty() -> void:
 	var previous := 0
 	for n in range(1, GameManagerScript.MAP_LEVELS + 1):
 		var cfg: Dictionary = gm.level_config(n)
-		if cfg.colours < previous or cfg.colours < 2 or cfg.colours > GameManagerScript.MAX_COLOURS:
+		if cfg.colours < previous or cfg.colours < 3 or cfg.colours > GameManagerScript.MAX_COLOURS:
 			ok = false
 		previous = cfg.colours
-		if cfg.colours + 1 > 11:
+		if cfg.colours + int(cfg.empty_tubes) > 10:
 			ok = false
-	check("colours rise from 2 to 10 and never leave the range", ok)
+	check("colours rise from 3 to 8 and never leave the range", ok)
 	check("level 1 starts with 3 colours", gm.level_config(1).colours == 3)
-	check("level 16 reaches 10 colours", gm.level_config(16).colours == 10)
+	check("level 16 reaches the full 8 colours", gm.level_config(16).colours == 8)
 	check("every fifth level has the harder time factor", gm.level_config(10).time_factor < 1.0 and gm.level_config(11).time_factor == 1.0)
 	var all_solvable := true
 	for n in [1, 2, 5, 9, 15, 20, 33, 47, 60]:
 		var cfg: Dictionary = gm.level_config(n)
-		if not _solvable(cfg.colours, cfg.scramble_moves, cfg.seed):
+		if not _solvable(cfg.colours, cfg.empty_tubes, cfg.seed):
 			all_solvable = false
 	check("sample levels replay to a solved board", all_solvable)
+	var all_mixed := true
+	var all_worth_playing := true
+	for n in [1, 2, 5, 9, 15, 20, 33, 47, 60]:
+		var cfg2: Dictionary = gm.level_config(n)
+		var built: Dictionary = SortLogic.generate(cfg2.colours, cfg2.empty_tubes, cfg2.seed)
+		if SortLogic.too_easy(built.state, int(cfg2.colours)):
+			all_mixed = false
+		if built.moves < int(cfg2.colours) * 3:
+			all_worth_playing = false
+	check("no level starts nearly finished", all_mixed)
+	check("every level takes a real number of moves", all_worth_playing)
 	gm.free()
 
 
@@ -94,8 +105,8 @@ func _test_daily() -> void:
 	var a: Dictionary = GameManagerScript.daily_config("2026-12-24")
 	var b: Dictionary = GameManagerScript.daily_config("2026-12-24")
 	check("the same date gives the same daily puzzle", a.seed == b.seed and a.colours == b.colours)
-	check("daily puzzle uses 6 to 9 colours", a.colours >= 6 and a.colours <= 9)
-	check("daily puzzles are solvable", _solvable(a.colours, a.scramble_moves, a.seed))
+	check("daily puzzle uses 6 to 8 colours", a.colours >= 6 and a.colours <= 8)
+	check("daily puzzles are solvable", _solvable(a.colours, a.empty_tubes, a.seed))
 
 	var today := Time.get_date_string_from_system(true)
 	gm.daily_last_claim = ""

@@ -20,7 +20,8 @@ const MAP_LEVELS := 60
 const REVIVES_PER_LEVEL := 1
 const REVIVE_SECONDS := 15.0
 const BOOSTER_START := {"undo": 3, "extra_rope": 1, "freeze": 2, "shuffle": 1}
-const MAX_COLOURS := 10
+const MAX_COLOURS := 8
+const EMPTY_CORDS := 2        # free cords to work with; fewer would be much harder
 
 ## Set false in tests so they never write the save file.
 var save_enabled := true
@@ -57,20 +58,19 @@ func _ready() -> void:
 		_save()
 
 
-## Level recipe. Colours rise from 2 to MAX_COLOURS, a harder time limit comes every fifth level.
+## Level recipe. Colours rise from 3 to MAX_COLOURS; every fifth level is on a tighter clock.
 func level_config(n: int) -> Dictionary:
-	var colours := clampi(2 + (n + 1) / 2, 2, MAX_COLOURS)
-	var moves := mini(4 * colours + 2 * n, 220)
+	var colours := clampi(2 + (n + 2) / 3, 3, MAX_COLOURS)
 	var hard := n % 5 == 0
-	return {"colours": colours, "scramble_moves": moves, "seed": n * 7919,
+	return {"colours": colours, "empty_tubes": EMPTY_CORDS, "seed": n * 7919,
 		"time_factor": 0.8 if hard else 1.0, "hard": hard}
 
 
 ## Recipe for the daily challenge of `date` ("YYYY-MM-DD"). Fixed per date, the same for everyone.
 static func daily_config(date: String) -> Dictionary:
 	var seed_value := int(date.replace("-", ""))
-	var colours := 6 + seed_value % 4
-	return {"colours": colours, "scramble_moves": 4 * colours + 40, "seed": seed_value,
+	var colours := 6 + seed_value % 3
+	return {"colours": colours, "empty_tubes": EMPTY_CORDS, "seed": seed_value,
 		"time_factor": 1.0, "hard": false}
 
 

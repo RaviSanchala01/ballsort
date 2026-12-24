@@ -63,18 +63,17 @@ func setup(p_level: int) -> void:
 	var cfg: Dictionary = GameManager.config_for_current(level)
 	colours = int(cfg.colours)
 	skin = GameManager.equipped_skin
-	var built: Dictionary = SortLogic.scramble(colours, int(cfg.scramble_moves), int(cfg.seed))
+	var built: Dictionary = SortLogic.generate(colours, int(cfg.empty_tubes), int(cfg.seed))
 	par = int(built.moves)
 	solution = built.solution
 	time_limit = (par * SECONDS_PER_PAR_MOVE + BASE_SECONDS) * float(cfg.get("time_factor", 1.0))
 
 	var state: Array = built.state
 	for i in state.size():
-		# Strings 0..colours-1 each have a target colour (their cord colour). The last is empty.
-		var target := i if i < colours else -1
+		# Every cord accepts every colour, as in classic ball sort.
 		var col = ColumnScript.new()
 		add_child(col)
-		col.setup(i, target, skin, SortLogic.CAPACITY)
+		col.setup(i, -1, skin, SortLogic.CAPACITY)
 		for c in state[i]:
 			var bead = BeadScript.new()
 			bead.setup(int(c), skin, i)
@@ -373,9 +372,10 @@ func _on_booster(booster: String) -> void:
 
 # --- Level end -------------------------------------------------------------------
 
+## Finished when every cord is either empty or holds four beads of one colour.
 func _all_done() -> bool:
 	for col in columns:
-		if col.target_colour >= 0 and not col.is_complete():
+		if not col.beads.is_empty() and not col.is_complete():
 			return false
 	return true
 
@@ -383,7 +383,7 @@ func _all_done() -> bool:
 func _refresh_progress() -> void:
 	var done := 0
 	for col in columns:
-		if col.target_colour >= 0 and col.is_complete():
+		if col.is_complete():
 			done += 1
 	ui.set_progress(done, colours)
 

@@ -36,7 +36,8 @@ Tap a string to pick it up, then tap another string to drop the top bead on it. 
 
 ## Status (24 Dec 2026)
 - [x] Bead Sort Master design: beads with 10 patterns, cords, boosters, timer, win and fail screens, zigzag level path, daily challenge with login calendar, shop with Cords & Caps (7 skins), Boosters and Themes (3 backgrounds).
-- [x] Difficulty: 2 to 10 colours over the first 16 levels, a harder time limit every fifth level, 60 levels.
+- [x] Difficulty: levels are DEALT AT RANDOM and then checked with a solver, so cords start properly mixed. 3 to 8 colours over the first 16 levels, always 2 free cords, a tighter clock every fifth level, 60 levels.
+- Classic rules: any colour may be collected on any cord (cords are not pre-assigned a colour).
 - [x] Live Ops client (fetch with 5 s timeout, offline cache, resolver ported from the guide). Game id `ballsort` must be added to the snug-liveops dashboard before it returns anything.
 - [x] Rating prompt (first at level 5, then every 5 levels, after a 2-star win or better).
 - [x] Ads: real AdMob via the Snug Ads Android module (admob_plugin/). Debug builds serve Google's TEST ads, release builds serve Ball Sort's real units. Banner and app-open units exist but are not placed yet.

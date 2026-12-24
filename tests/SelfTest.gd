@@ -49,10 +49,15 @@ func _test_levels() -> void:
 	var gm = GameManagerScript.new()
 	for level in range(1, 11):
 		var cfg: Dictionary = gm.level_config(level)
-		var a: Dictionary = SortLogic.scramble(cfg.colours, cfg.scramble_moves, cfg.seed)
-		var b: Dictionary = SortLogic.scramble(cfg.colours, cfg.scramble_moves, cfg.seed)
+		var a: Dictionary = SortLogic.generate(cfg.colours, cfg.empty_tubes, cfg.seed)
+		var b: Dictionary = SortLogic.generate(cfg.colours, cfg.empty_tubes, cfg.seed)
 		check("level %d is the same every time" % level, str(a.state) == str(b.state))
 		check("level %d starts unsolved" % level, not SortLogic.is_solved(a.state))
+		check("level %d is properly mixed, not nearly finished" % level,
+			not SortLogic.too_easy(a.state, int(cfg.colours)))
+		check("level %d deals every bead" % level, _bead_count(a.state) == int(cfg.colours) * SortLogic.CAPACITY)
+		check("level %d has a cord per colour plus the free ones" % level,
+			a.state.size() == int(cfg.colours) + int(cfg.empty_tubes))
 		# The stored solution must solve the board, move by move.
 		var replay: Array = SortLogic.copy(a.state)
 		var legal := true
@@ -63,16 +68,26 @@ func _test_levels() -> void:
 		check("level %d solution is legal move by move" % level, legal)
 		check("level %d solution solves the board" % level, legal and SortLogic.is_solved(replay))
 		check("level %d solution length equals par" % level, a.solution.size() == a.moves)
+		check("level %d takes real work to solve" % level, a.moves >= int(cfg.colours) * 3)
 	gm.free()
 
-	for level in [1, 2]:
-		var gm2 = GameManagerScript.new()
-		var cfg2: Dictionary = gm2.level_config(level)
-		var sc: Dictionary = SortLogic.scramble(cfg2.colours, cfg2.scramble_moves, cfg2.seed)
-		var best: int = SortLogic.solve_min_moves(sc.state, 300000)
-		check("level %d solver finds a solution" % level, best >= 0)
-		check("level %d solver answer is no longer than the solution" % level, best >= 0 and best <= sc.moves)
-		gm2.free()
+	# A level must never be generated already solved, nor solvable in a move or two.
+	var gm2 = GameManagerScript.new()
+	var cfg2: Dictionary = gm2.level_config(1)
+	var lvl1: Dictionary = SortLogic.generate(cfg2.colours, cfg2.empty_tubes, cfg2.seed)
+	var best: int = SortLogic.solve_min_moves(lvl1.state, 200000)
+	check("the solver confirms level 1 is solvable", best > 0)
+	check("level 1 needs more than a couple of moves", best > 2)
+	check("par is never shorter than the best known solution", best < 0 or best <= lvl1.moves)
+	gm2.free()
+
+
+## Total beads on the board.
+func _bead_count(state: Array) -> int:
+	var n := 0
+	for cord in state:
+		n += cord.size()
+	return n
 
 
 func _make_bead(colour: int):
@@ -97,11 +112,18 @@ func _test_columns() -> void:
 	check("pop returns the top bead", top != null and top.color_id == 1)
 	check("column is not complete after pop", not col.is_complete())
 
-	var wrong = ColumnScript.new()
-	wrong.setup(0, 2, "classic", 4)
+	# Classic rules: any colour may be collected on any cord.
+	var any_cord = ColumnScript.new()
+	any_cord.setup(0, -1, "classic", 4)
 	for i in 4:
-		wrong.push_bead(_make_bead(1), false)
-	check("full single-colour column with the wrong target is not complete", not wrong.is_complete())
+		any_cord.push_bead(_make_bead(1), false)
+	check("a full single-colour cord is complete whichever cord it is", any_cord.is_complete())
+
+	var mixed_cord = ColumnScript.new()
+	mixed_cord.setup(1, -1, "classic", 4)
+	for colour in [1, 1, 2, 1]:
+		mixed_cord.push_bead(_make_bead(colour), false)
+	check("a full cord of mixed colours is not complete", not mixed_cord.is_complete())
 
 	var wild = ColumnScript.new()
 	wild.setup(7, -1, "classic", 4)
@@ -118,7 +140,7 @@ func _test_board() -> void:
 	var board = BoardScript.new()
 	get_tree().root.add_child(board)
 	board.setup(1)
-	check("level 1 has colours plus one empty string", board.columns.size() == 4)
+	check("level 1 has a cord per colour plus two free ones", board.columns.size() == 5)
 
 	var from := -1
 	var to := -1
@@ -141,7 +163,7 @@ func _test_board() -> void:
 	check("undo spends one undo charge", GameManager.inventory["undo"] == 2)
 	check("undo with no history does nothing", not board.undo())
 
-	check("extra rope adds a column", board.add_extra_rope() and board.columns.size() == 5)
+	check("extra rope adds a column", board.add_extra_rope() and board.columns.size() == 6)
 	check("extra rope spends its charge", GameManager.inventory["extra_rope"] == 0)
 	check("no second extra rope without a charge", not board.add_extra_rope())
 

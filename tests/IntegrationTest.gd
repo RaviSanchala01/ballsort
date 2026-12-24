@@ -33,7 +33,7 @@ func _run() -> void:
 	await get_tree().create_timer(0.6).timeout
 	var board = main._board
 	_board = board
-	check("starting a level builds the board", board != null and board.columns.size() == 4)
+	check("starting a level builds the board", board != null and board.columns.size() == 5)
 	check("the board is in the tree", board != null and board.is_inside_tree())
 
 	# Tap-to-move: tap a source cord, then a legal destination cord.
