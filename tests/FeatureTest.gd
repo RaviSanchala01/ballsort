@@ -168,6 +168,31 @@ func _test_ads() -> void:
 	check("debug builds use Google's sample units", AdsScript.unit_id("rewarded", true).begins_with("ca-app-pub-3940256099942544/"))
 	check("every ad kind has a release unit", AdsScript.unit_id("banner", false) != "" and AdsScript.unit_id("app_open", false) != "")
 
+	# App-open: never on a first launch, never too soon, never for a buyer.
+	check("no app-open ad on the first launch", not AdsScript.app_open_allowed(-1.0, 4.0, 9, 3, true, false))
+	check("no app-open ad after a short absence", not AdsScript.app_open_allowed(600.0, 4.0, 9, 3, true, false))
+	check("app-open ad after a long absence", AdsScript.app_open_allowed(5.0 * 3600.0, 4.0, 9, 3, true, false))
+	check("no app-open ad before its start level", not AdsScript.app_open_allowed(5.0 * 3600.0, 4.0, 2, 3, true, false))
+	check("no app-open ad once ads are removed", not AdsScript.app_open_allowed(5.0 * 3600.0, 4.0, 9, 3, true, true))
+	check("no app-open ad when the dashboard turns it off", not AdsScript.app_open_allowed(5.0 * 3600.0, 4.0, 9, 3, false, false))
+
+	# Banner: menus only by default, and never over the board.
+	var saved_level: int = GameManager.highest_unlocked
+	var saved_no_ads: bool = GameManager.removes_ads
+	GameManager.highest_unlocked = 9
+	GameManager.removes_ads = false
+	check("banner shows on the menu", Ads.banner_allowed("menu"))
+	check("banner stays off the board by default", not Ads.banner_allowed("game"))
+	check("menu keeps space clear for the banner", Ads.banner_space("menu") > 0.0)
+	check("the board keeps no space for a banner", Ads.banner_space("game") == 0.0)
+	GameManager.removes_ads = true
+	check("no banner once ads are removed", not Ads.banner_allowed("menu"))
+	GameManager.removes_ads = false
+	GameManager.highest_unlocked = 1
+	check("no banner before its start level", not Ads.banner_allowed("menu"))
+	GameManager.highest_unlocked = saved_level
+	GameManager.removes_ads = saved_no_ads
+
 
 func _test_purchases_and_rating() -> void:
 	var gm = GameManagerScript.new()
@@ -181,6 +206,22 @@ func _test_purchases_and_rating() -> void:
 	check("remove ads turns the flag on and marks a payer", gm.purchase("remove_ads") and gm.removes_ads and gm.is_payer())
 	check("remove ads cannot be bought twice", not gm.purchase("remove_ads"))
 	check("the starter pack adds coins", gm.purchase("starter_pack") and gm.coins >= 510)
+
+	# Free coins: a few videos a day, then it waits for tomorrow.
+	gm.free_coins_date = ""
+	gm.free_coins_used = 0
+	var cap: int = LiveOps.int_value("ads.rewarded.freeCoinsPerDay", 5)
+	check("free coins start at the daily allowance", gm.free_coins_left() == cap)
+	var before: int = gm.coins
+	var paid: int = gm.claim_free_coins()
+	check("a free-coins video pays out", paid > 0 and gm.coins == before + paid)
+	check("the allowance drops by one", gm.free_coins_left() == cap - 1)
+	for i in cap:
+		gm.claim_free_coins()
+	check("the allowance runs out", gm.free_coins_left() == 0)
+	check("no payout once the allowance is gone", gm.claim_free_coins() == 0)
+	gm.free_coins_date = GameManagerScript.shift_date(Time.get_date_string_from_system(true), -1)
+	check("the allowance comes back the next day", gm.free_coins_left() == cap)
 	gm.free()
 
 	# should_ask reads the autoload GameManager, so restore its values afterwards.

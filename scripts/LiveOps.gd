@@ -24,6 +24,14 @@ const DEFAULTS := {
 	"ads.interstitial.gapLoyal": 60,
 	"ads.interstitial.maxPerDay": 40,
 	"ads.payersNoInterstitials": true,
+	"ads.banner.enabled": true,
+	"ads.banner.startLevel": 2,
+	"ads.banner.screens": "menus",
+	"ads.appOpen.enabled": true,
+	"ads.appOpen.hoursAway": 4,
+	"ads.appOpen.startLevel": 3,
+	"ads.rewarded.freeCoinsPerDay": 5,
+	"economy.videoCoins": 50,
 	"economy.coinsPerWin": 100,
 	"economy.coinsPerStar": 50,
 	"daily.reward": 150,
@@ -199,6 +207,11 @@ func int_value(key: String, default: int) -> int:
 func bool_value(key: String, default: bool) -> bool:
 	var v = values.get(key, default)
 	return bool(v) if v is bool else default
+
+
+func string_value(key: String, default: String) -> String:
+	var v = values.get(key, default)
+	return str(v) if v is String else default
 
 
 ## Test helper: forgets the cache and any server values, so the defaults apply.

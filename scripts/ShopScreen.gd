@@ -4,6 +4,8 @@ extends Control
 
 signal closed
 
+var _root_box: VBoxContainer
+
 const UI = preload("res://scripts/UI.gd")
 const Catalog = preload("res://scripts/Catalog.gd")
 
@@ -28,6 +30,7 @@ func _ready() -> void:
 	root.offset_right = -28.0
 	root.offset_top = 36.0
 	root.offset_bottom = -36.0
+	_root_box = root
 	root.add_theme_constant_override("separation", 18)
 	add_child(root)
 
@@ -71,6 +74,8 @@ func _ready() -> void:
 
 func open() -> void:
 	visible = true
+	if _root_box:
+		_root_box.offset_bottom = -36.0 - Ads.banner_space("menu")   # clear of the banner
 	refresh()
 
 
@@ -97,6 +102,7 @@ func refresh() -> void:
 			for id in Catalog.SKINS:
 				_content.add_child(_skin_row(id))
 		"boosters":
+			_content.add_child(_free_coins_row())
 			for id in Catalog.BOOSTERS:
 				_content.add_child(_booster_row(id))
 			_content.add_child(UI.label("Offers (test purchases)", 26, UI.BROWN))
@@ -143,6 +149,19 @@ func _skin_row(id: String) -> PanelContainer:
 	button.disabled = id == GameManager.equipped_skin
 	button.pressed.connect(func(): _on_skin(id))
 	return _row(item.name, "Bead colours", swatch, button)
+
+
+## Watch a short video for coins, a few times a day.
+func _free_coins_row() -> PanelContainer:
+	var left := GameManager.free_coins_left()
+	var amount := LiveOps.int_value("economy.videoCoins", 50)
+	var button := UI.button("WATCH" if left > 0 else "BACK TOMORROW", UI.GREEN if left > 0 else UI.GREY, 20, Vector2(200, 72))
+	button.disabled = left <= 0
+	button.pressed.connect(func():
+		Ads.show_rewarded("free coins", func():
+			GameManager.claim_free_coins()
+			refresh()))
+	return _row("FREE COINS  +%d" % amount, "%d video%s left today" % [left, "" if left == 1 else "s"], null, button)
 
 
 func _booster_row(id: String) -> PanelContainer:

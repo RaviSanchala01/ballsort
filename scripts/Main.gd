@@ -81,6 +81,7 @@ func _on_state_changed(s: int) -> void:
 			_rate.visible = false
 			_menu.visible = true
 			_menu.refresh()
+			Ads.update_banner("menu")
 		GameManager.State.PLAYING:
 			_menu.visible = false
 			_win.hide_panel()
@@ -88,6 +89,7 @@ func _on_state_changed(s: int) -> void:
 			_rate.visible = false
 			if _board:
 				_board.visible = true
+			Ads.update_banner("game")
 		GameManager.State.WIN:
 			_win.show_result()
 			var r: Dictionary = GameManager.last_result

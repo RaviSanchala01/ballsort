@@ -4,6 +4,8 @@ extends Control
 
 signal closed
 
+var _root_box: VBoxContainer
+
 const UI = preload("res://scripts/UI.gd")
 const Catalog = preload("res://scripts/Catalog.gd")
 
@@ -27,6 +29,7 @@ func _ready() -> void:
 	root.offset_right = -40.0
 	root.offset_top = 60.0
 	root.offset_bottom = -60.0
+	_root_box = root
 	root.add_theme_constant_override("separation", 22)
 	add_child(root)
 
@@ -63,6 +66,8 @@ func _ready() -> void:
 
 func open() -> void:
 	visible = true
+	if _root_box:
+		_root_box.offset_bottom = -60.0 - Ads.banner_space("menu")   # clear of the banner
 	refresh()
 
 

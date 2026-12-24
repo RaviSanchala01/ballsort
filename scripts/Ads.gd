@@ -15,6 +15,7 @@ const MAX_PER_DAY_CAP := 40          # never more than this many full-screen ads
 const TEST_AD_SECONDS := 3
 const SIGNAL_TIMEOUT := 30.0         # if the SDK never answers, let the player carry on
 const SDK_START_DELAY := 1.5         # seconds after launch before the ads SDK is started
+const BANNER_RESERVE := 78.0         # design units kept clear so a banner covers no buttons
 
 ## AdMob IDs. Release builds use Ball Sort's real units; debug builds use Google's public
 ## sample units, so testing never earns money and can't break the live units.
@@ -40,6 +41,8 @@ var _native: Object = null
 var _ads_ready := false
 var _pending: Callable = Callable()
 var _pending_id := 0
+var _away_since := -1.0              # -1 until the player has left the app once
+var _banner_screen := ""
 
 
 ## Nothing touches the ads SDK while the game is starting. Showing the menu comes first;
@@ -65,6 +68,15 @@ func _start_sdk() -> void:
 func _on_ads_ready() -> void:
 	_ads_ready = true
 	_preload_all()
+	update_banner(_banner_screen)
+
+
+## Remembers when the player left, and offers an app-open ad when they come back.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		_away_since = Time.get_unix_time_from_system()
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		_maybe_app_open()
 
 
 ## The unit ID to use for `kind` ("banner", "interstitial", "rewarded", "app_open", "app").
@@ -82,6 +94,61 @@ func _preload_all() -> void:
 		return
 	_native.loadInterstitial(_unit("interstitial"))
 	_native.loadRewarded(_unit("rewarded"))
+	_native.loadAppOpen(_unit("app_open"))
+
+
+# --- Banner -------------------------------------------------------------------
+
+## True when a banner belongs on `screen` ("menu", "shop", "game").
+## The dashboard keeps banners off the board unless it says menus_and_game.
+func banner_allowed(screen: String) -> bool:
+	if GameManager.removes_ads or not LiveOps.bool_value("ads.banner.enabled", true):
+		return false
+	if GameManager.highest_unlocked < LiveOps.int_value("ads.banner.startLevel", 2):
+		return false
+	if screen == "game":
+		return LiveOps.string_value("ads.banner.screens", "menus") == "menus_and_game"
+	return screen != ""
+
+
+## Shows or hides the banner for the screen the player is on.
+func update_banner(screen: String) -> void:
+	_banner_screen = screen
+	if _native == null or not _ads_ready:
+		return
+	if banner_allowed(screen):
+		_native.showBanner(_unit("banner"))
+	else:
+		_native.hideBanner()
+
+
+## Space a screen should keep free at the bottom, so a banner covers nothing.
+func banner_space(screen: String) -> float:
+	return BANNER_RESERVE if banner_allowed(screen) else 0.0
+
+
+# --- App open -----------------------------------------------------------------
+
+## Whether an app-open ad may show. `away_seconds` below zero means the player has not
+## left the app yet, so this is a first launch and no ad shows.
+static func app_open_allowed(away_seconds: float, hours_needed: float, level: int,
+		start_level: int, enabled: bool, no_ads: bool) -> bool:
+	if no_ads or not enabled or away_seconds < 0.0 or level < start_level:
+		return false
+	return away_seconds >= hours_needed * 3600.0
+
+
+func _maybe_app_open() -> void:
+	if _native == null or not _ads_ready:
+		return
+	var away := -1.0 if _away_since < 0.0 else Time.get_unix_time_from_system() - _away_since
+	var ok := app_open_allowed(away, float(LiveOps.int_value("ads.appOpen.hoursAway", 4)),
+		GameManager.highest_unlocked, LiveOps.int_value("ads.appOpen.startLevel", 3),
+		LiveOps.bool_value("ads.appOpen.enabled", true), GameManager.removes_ads)
+	if ok and _native.isAppOpenReady():
+		_count_shown()
+		_native.showAppOpen()
+	_native.loadAppOpen(_unit("app_open"))
 
 
 ## True when real AdMob ads are loaded and usable on this build.

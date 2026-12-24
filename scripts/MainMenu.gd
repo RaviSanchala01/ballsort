@@ -20,6 +20,7 @@ var _map_canvas: Control
 var _play_btn: Button
 var _shop
 var _daily
+var _bottom_box: VBoxContainer
 var _level_nodes := {}
 var _star_labels := {}
 
@@ -122,6 +123,7 @@ func _build_bottom_bar() -> void:
 	box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	box.offset_top = -230.0
 	box.offset_bottom = -24.0
+	_bottom_box = box
 	box.offset_left = 40.0
 	box.offset_right = -40.0
 	box.add_theme_constant_override("separation", 16)
@@ -201,6 +203,13 @@ func refresh() -> void:
 			text += "★" if i < stars else "☆"
 		_star_labels[n].text = text if unlocked else ""
 	_play_btn.text = "PLAY LEVEL %d" % GameManager.highest_unlocked
+	if _bottom_box:
+		# Lift the buttons when a banner is on screen.
+		var reserve := Ads.banner_space("menu")
+		_bottom_box.offset_top = -230.0 - reserve
+		_bottom_box.offset_bottom = -24.0 - reserve
+	if _map_scroll:
+		_map_scroll.offset_bottom = -250.0 - Ads.banner_space("menu")
 
 
 static func _format(n: int) -> String:

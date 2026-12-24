@@ -46,6 +46,8 @@ var payer := false
 var removes_ads := false
 var daily_last_claim := ""
 var daily_streak := 0
+var free_coins_date := ""
+var free_coins_used := 0
 var rate_done := false              # true once the player rated or said no thanks
 var rate_next_level := -1           # the next level after which the rating prompt may show
 var _claimed_double := false
@@ -215,6 +217,27 @@ static func _today() -> String:
 	return Time.get_date_string_from_system(true)
 
 
+## How many free-coin videos are left today.
+func free_coins_left() -> int:
+	var cap := LiveOps.int_value("ads.rewarded.freeCoinsPerDay", 5)
+	if free_coins_date != _today():
+		return cap
+	return maxi(cap - free_coins_used, 0)
+
+
+## Pays out a free-coins video. Call only after the video finished. Returns the coins given.
+func claim_free_coins() -> int:
+	if free_coins_left() <= 0:
+		return 0
+	if free_coins_date != _today():
+		free_coins_date = _today()
+		free_coins_used = 0
+	free_coins_used += 1
+	var amount := LiveOps.int_value("economy.videoCoins", 50)
+	add_coins(amount)
+	return amount
+
+
 # --- Wallet, boosters, skins, themes, shop ------------------------------------
 
 func add_coins(n: int) -> void:
@@ -369,6 +392,8 @@ func _save() -> void:
 	cf.set_value("shop", "removes_ads", removes_ads)
 	cf.set_value("daily", "last_claim", daily_last_claim)
 	cf.set_value("daily", "streak", daily_streak)
+	cf.set_value("daily", "free_coins_date", free_coins_date)
+	cf.set_value("daily", "free_coins_used", free_coins_used)
 	cf.set_value("rating", "done", rate_done)
 	cf.set_value("rating", "next_level", rate_next_level)
 	cf.save(SAVE_PATH)
@@ -393,5 +418,7 @@ func _load() -> void:
 	removes_ads = bool(cf.get_value("shop", "removes_ads", false))
 	daily_last_claim = str(cf.get_value("daily", "last_claim", ""))
 	daily_streak = int(cf.get_value("daily", "streak", 0))
+	free_coins_date = str(cf.get_value("daily", "free_coins_date", ""))
+	free_coins_used = int(cf.get_value("daily", "free_coins_used", 0))
 	rate_done = bool(cf.get_value("rating", "done", false))
 	rate_next_level = int(cf.get_value("rating", "next_level", -1))

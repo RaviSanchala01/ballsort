@@ -1,11 +1,18 @@
 package com.snugpuzzle.ballsort.ads
 
+import android.util.DisplayMetrics
 import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.android.gms.ads.rewarded.RewardedAd
@@ -33,14 +40,28 @@ class SnugAdsPlugin(godot: Godot) : GodotPlugin(godot) {
         private const val SIGNAL_INTERSTITIAL_FAILED = "interstitial_failed"
         private const val SIGNAL_REWARD_CLOSED = "reward_closed"
         private const val SIGNAL_REWARD_FAILED = "reward_failed"
+        private const val SIGNAL_APP_OPEN_CLOSED = "app_open_closed"
     }
 
     private val background: ExecutorService = Executors.newSingleThreadExecutor()
+    private var bannerHolder: FrameLayout? = null
+    private var banner: AdView? = null
+    private var appOpen: AppOpenAd? = null
+    private var appOpenLoadedAt = 0L
     private var interstitial: InterstitialAd? = null
     private var rewarded: RewardedAd? = null
     private var rewardEarned = false
 
     override fun getPluginName(): String = "SnugAds"
+
+    /** Godot lays this over the game view; the banner is parked inside it. */
+    override fun getPluginView(): View? {
+        val host = activity ?: return null
+        if (bannerHolder == null) {
+            bannerHolder = FrameLayout(host)
+        }
+        return bannerHolder
+    }
 
     override fun getPluginSignals(): MutableSet<SignalInfo> = mutableSetOf(
         SignalInfo(SIGNAL_READY),
@@ -48,6 +69,7 @@ class SnugAdsPlugin(godot: Godot) : GodotPlugin(godot) {
         SignalInfo(SIGNAL_INTERSTITIAL_FAILED, String::class.java),
         SignalInfo(SIGNAL_REWARD_CLOSED, Boolean::class.javaObjectType),
         SignalInfo(SIGNAL_REWARD_FAILED, String::class.java),
+        SignalInfo(SIGNAL_APP_OPEN_CLOSED),
     )
 
     /**
@@ -140,6 +162,105 @@ class SnugAdsPlugin(godot: Godot) : GodotPlugin(godot) {
 
     @UsedByGodot
     fun isRewardedReady(): Boolean = rewarded != null
+
+    // --- Banner ---------------------------------------------------------------
+
+    /** Shows a bottom banner, replacing any banner already up. Safe to call repeatedly. */
+    @UsedByGodot
+    fun showBanner(unitId: String) {
+        val host = activity ?: return
+        host.runOnUiThread {
+            try {
+                val holder = bannerHolder ?: return@runOnUiThread
+                if (banner?.adUnitId == unitId && banner?.parent != null) {
+                    return@runOnUiThread                      // already showing this one
+                }
+                hideBannerNow()
+                val metrics = DisplayMetrics()
+                @Suppress("DEPRECATION")
+                host.windowManager.defaultDisplay.getMetrics(metrics)
+                val widthDp = (metrics.widthPixels / metrics.density).toInt()
+                val view = AdView(host)
+                view.adUnitId = unitId
+                view.setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(host, widthDp))
+                val params = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+                holder.addView(view, params)
+                view.loadAd(AdRequest.Builder().build())
+                banner = view
+            } catch (error: Throwable) {
+                Log.e(TAG, "banner failed", error)
+            }
+        }
+    }
+
+    @UsedByGodot
+    fun hideBanner() {
+        activity?.runOnUiThread { hideBannerNow() }
+    }
+
+    private fun hideBannerNow() {
+        banner?.let {
+            bannerHolder?.removeView(it)
+            it.destroy()
+        }
+        banner = null
+    }
+
+    /** Banner height in pixels, so the game can keep its buttons clear of it. */
+    @UsedByGodot
+    fun bannerHeight(): Int = banner?.height ?: 0
+
+    // --- App open -------------------------------------------------------------
+
+    /** Fetches an app-open ad in the background. */
+    @UsedByGodot
+    fun loadAppOpen(unitId: String) {
+        val host = activity ?: return
+        host.runOnUiThread {
+            AppOpenAd.load(host, unitId, AdRequest.Builder().build(),
+                object : AppOpenAd.AppOpenAdLoadCallback() {
+                    override fun onAdLoaded(ad: AppOpenAd) {
+                        appOpen = ad
+                        appOpenLoadedAt = System.currentTimeMillis()
+                    }
+
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        appOpen = null
+                        Log.w(TAG, "app open failed to load: ${error.message}")
+                    }
+                })
+        }
+    }
+
+    /** True when an app-open ad is loaded and still fresh (they expire after four hours). */
+    @UsedByGodot
+    fun isAppOpenReady(): Boolean =
+        appOpen != null && System.currentTimeMillis() - appOpenLoadedAt < 4 * 60 * 60 * 1000L
+
+    @UsedByGodot
+    fun showAppOpen(): Boolean {
+        val host = activity ?: return false
+        if (!isAppOpenReady()) return false
+        val ad = appOpen ?: return false
+        host.runOnUiThread {
+            ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                override fun onAdDismissedFullScreenContent() {
+                    appOpen = null
+                    emitSignal(SIGNAL_APP_OPEN_CLOSED)
+                }
+
+                override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                    appOpen = null
+                    emitSignal(SIGNAL_APP_OPEN_CLOSED)
+                }
+            }
+            ad.show(host)
+        }
+        return true
+    }
 
     /**
      * Shows the loaded reward video. Returns false when none is ready. On success
