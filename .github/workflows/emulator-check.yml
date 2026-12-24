@@ -70,6 +70,9 @@ jobs:
           mkdir -p ../android/plugins
           cp build/outputs/aar/*-release.aar ../android/plugins/SnugAds.aar
 
+      - name: Import the art assets
+        run: godot --headless --path . --editor --quit || true
+
       - name: Export an emulator APK (adds x86_64)
         run: |
           # The phone build is arm64 only; emulators on these runners are x86_64.

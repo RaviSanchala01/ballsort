@@ -2,7 +2,6 @@
 build/
 *.apk
 *.aab
-*.import
 .DS_Store
 android/build/
 android/plugins/*.aar

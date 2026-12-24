@@ -87,6 +87,9 @@ jobs:
           cp build/outputs/aar/*-release.aar ../android/plugins/SnugAds.aar
           ls -la ../android/plugins/
 
+      - name: Import the art assets
+        run: godot --headless --path . --editor --quit || true
+
       - name: Export test APK
         run: |
           mkdir -p build

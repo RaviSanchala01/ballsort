@@ -20,7 +20,7 @@ const MAP_LEVELS := 60
 const REVIVES_PER_LEVEL := 1
 const REVIVE_SECONDS := 15.0
 const BOOSTER_START := {"undo": 3, "extra_rope": 1, "freeze": 2, "shuffle": 1}
-const MAX_COLOURS := 8
+const MAX_COLOURS := 7
 const EMPTY_CORDS := 2        # free cords to work with; fewer would be much harder
 
 ## Set false in tests so they never write the save file.

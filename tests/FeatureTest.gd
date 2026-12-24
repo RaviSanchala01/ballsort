@@ -54,6 +54,7 @@ func _test_catalog() -> void:
 			all_long = false
 	check("every skin has at least 10 bead colours", all_long)
 	check("there are seven skins", Catalog.SKINS.size() == 7)
+	check("every colour has its own bead artwork", Bead.SPRITE_NAMES.size() >= GameManagerScript.MAX_COLOURS)
 	check("there is a distinct bead pattern per colour", Bead.PATTERNS.size() >= GameManagerScript.MAX_COLOURS)
 	check("palette returns Colour values", Catalog.palette("classic")[0] is Color)
 	check("unknown skin falls back to classic", Catalog.palette("nope").size() == 10)
@@ -73,9 +74,9 @@ func _test_difficulty() -> void:
 		previous = cfg.colours
 		if cfg.colours + int(cfg.empty_tubes) > 10:
 			ok = false
-	check("colours rise from 3 to 8 and never leave the range", ok)
+	check("colours rise from 3 to 7 and never leave the range", ok)
 	check("level 1 starts with 3 colours", gm.level_config(1).colours == 3)
-	check("level 16 reaches the full 8 colours", gm.level_config(16).colours == 8)
+	check("level 16 reaches the full 7 colours", gm.level_config(16).colours == 7)
 	check("every fifth level has the harder time factor", gm.level_config(10).time_factor < 1.0 and gm.level_config(11).time_factor == 1.0)
 	var all_solvable := true
 	for n in [1, 2, 5, 9, 15, 20, 33, 47, 60]:
@@ -105,7 +106,7 @@ func _test_daily() -> void:
 	var a: Dictionary = GameManagerScript.daily_config("2026-12-24")
 	var b: Dictionary = GameManagerScript.daily_config("2026-12-24")
 	check("the same date gives the same daily puzzle", a.seed == b.seed and a.colours == b.colours)
-	check("daily puzzle uses 6 to 8 colours", a.colours >= 6 and a.colours <= 8)
+	check("daily puzzle uses 6 to 7 colours", a.colours >= 6 and a.colours <= 7)
 	check("daily puzzles are solvable", _solvable(a.colours, a.empty_tubes, a.seed))
 
 	var today := Time.get_date_string_from_system(true)

@@ -1,8 +1,14 @@
 extends Node2D
 ## One glass bead: its colour and pattern, tween movement, landing squash,
-## and the selected / hovered look. Drawn in code, so no sprite files are needed yet.
+## and the selected / hovered look.
+##
+## The artwork comes from the design mockup, cut into one sprite per colour. The classic
+## skin uses those sprites as they are; other skins use a tintable copy that keeps the
+## gloss and the icon but takes the skin's colour. If a sprite is ever missing the bead
+## falls back to drawing itself, so the game still runs.
 
 const RADIUS := 26.0
+const SPRITE_NAMES := ["white", "gold", "green", "orange", "red", "blue", "purple"]
 
 ## Pattern per colour id, matching the reference art (0 silver check, 1 gold star, ...).
 const Catalog = preload("res://scripts/Catalog.gd")
@@ -16,15 +22,19 @@ var skin := "classic"
 var selected := false
 var hovered := false
 
+var _sprite: Sprite2D
 var _move_tween: Tween
 var _squash_tween: Tween
 
 
 func setup(p_colour: int, p_skin: String, p_column: int) -> void:
+	# Smooth the sprite down to bead size instead of letting it shimmer.
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	color_id = p_colour
 	skin = p_skin
 	pattern_type = PATTERNS[p_colour % PATTERNS.size()]
 	current_column = p_column
+	_apply_sprite()
 	queue_redraw()
 
 
@@ -67,12 +77,41 @@ func set_hovered(value: bool) -> void:
 	queue_redraw()
 
 
+## Sprite for `colour_id`, or null when there is none for it.
+## `tintable` picks the colourless copy, which is tinted by the skin.
+static func sprite_for(colour_id: int, tintable: bool) -> Texture2D:
+	if colour_id < 0 or colour_id >= SPRITE_NAMES.size():
+		return null
+	var prefix := "beadgrey_" if tintable else "bead_"
+	var path := "res://art/%s%s.png" % [prefix, SPRITE_NAMES[colour_id]]
+	if not ResourceLoader.exists(path):
+		return null
+	return load(path)
+
+
+## Puts the bead's artwork in place, or hides it when there is none for this colour.
+func _apply_sprite() -> void:
+	if _sprite == null:
+		_sprite = Sprite2D.new()
+		# The ring this node draws sits outside the sprite, so it stays visible underneath.
+		_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		add_child(_sprite)
+	var classic := skin == "classic"
+	var tex := sprite_for(color_id, not classic)
+	_sprite.texture = tex
+	_sprite.visible = tex != null
+	if tex != null:
+		_sprite.scale = Vector2.ONE * ((RADIUS + 2.0) * 2.0 / float(tex.get_width()))
+		_sprite.modulate = Color.WHITE if classic else colour_for(skin, color_id).lightened(0.1)
+
+
 func _draw() -> void:
 	var base := colour_for(skin, color_id)
-	draw_circle(Vector2.ZERO, RADIUS + 1.5, base.darkened(0.45))   # rim
-	draw_circle(Vector2.ZERO, RADIUS, base)                        # body
-	draw_circle(Vector2(-RADIUS * 0.32, -RADIUS * 0.32), RADIUS * 0.28, Color(1, 1, 1, 0.5))  # gloss
-	_draw_pattern(base.darkened(0.55))
+	if _sprite == null or not _sprite.visible:
+		draw_circle(Vector2.ZERO, RADIUS + 1.5, base.darkened(0.45))   # rim
+		draw_circle(Vector2.ZERO, RADIUS, base)                        # body
+		draw_circle(Vector2(-RADIUS * 0.32, -RADIUS * 0.32), RADIUS * 0.28, Color(1, 1, 1, 0.5))
+		_draw_pattern(base.darkened(0.55))
 	if selected:
 		draw_arc(Vector2.ZERO, RADIUS + 5.0, 0.0, TAU, 40, Color(1.0, 0.95, 0.5, 0.95), 3.0)
 	elif hovered:

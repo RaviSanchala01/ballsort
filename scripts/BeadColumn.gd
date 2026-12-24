@@ -21,6 +21,15 @@ var highlighted := false
 var celebrated := false
 var glow := 0.0
 
+const ART_ROPE := "res://art/rope.png"
+const ART_COLLAR := "res://art/collar.png"
+const ART_KNOT := "res://art/knot.png"
+const ART_CORD_WIDTH := 15.0
+
+var _rope: Sprite2D
+var _collar: Sprite2D
+var _knot: Sprite2D
+var _has_art := false
 var _particles: CPUParticles2D
 var _sway_tween: Tween
 var _glow_tween: Tween
@@ -49,7 +58,61 @@ func _ready() -> void:
 	_particles.scale_amount_min = 3.0
 	_particles.scale_amount_max = 6.0
 	_particles.position = slot_position(capacity - 1)
+	_build_art()
 	add_child(_particles)
+
+
+## Hangs the cord artwork cut from the design: a repeating braided rope, a brass collar
+## at the rod, and the knotted tassel at the bottom. Skipped if the art is missing, in
+## which case _draw() falls back to drawing the cord itself.
+func _build_art() -> void:
+	if not ResourceLoader.exists(ART_ROPE):
+		return
+	_has_art = true
+	var length := BOTTOM_Y + 34.0
+	var rope_tex: Texture2D = load(ART_ROPE)
+	var sx := ART_CORD_WIDTH / float(rope_tex.get_width())
+	_rope = Sprite2D.new()
+	_rope.texture = rope_tex
+	_rope.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_rope.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_rope.centered = false
+	_rope.region_enabled = true          # a tall region tiles the rope down the cord
+	_rope.region_rect = Rect2(0, 0, rope_tex.get_width(), length / sx)
+	_rope.scale = Vector2(sx, sx)
+	_rope.position = Vector2(-ART_CORD_WIDTH / 2.0, 0)
+	add_child(_rope)
+
+	_knot = _art_sprite(ART_KNOT, 38.0, Vector2(0, length + 2.0))
+	_collar = _art_sprite(ART_COLLAR, 30.0, Vector2(0, 4.0))
+	_tint_art()
+
+
+func _art_sprite(path: String, width: float, pos: Vector2) -> Sprite2D:
+	if not ResourceLoader.exists(path):
+		return null
+	var tex: Texture2D = load(path)
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	s.scale = Vector2.ONE * (width / float(tex.get_width()))
+	s.position = pos
+	s.centered = true
+	s.offset = Vector2(0, tex.get_height() / 2.0)
+	add_child(s)
+	return s
+
+
+## The rope and tassel are colourless art, so they take the cord's current tint.
+func _tint_art() -> void:
+	if not _has_art:
+		return
+	# The art is colourless, so tint it a little brighter than the flat cord colour.
+	var c := rope_colour().lightened(0.16)
+	if _rope:
+		_rope.modulate = c
+	if _knot:
+		_knot.modulate = c
 
 
 ## Colour of the rope itself: the target colour, or grey for a wildcard rope.
@@ -93,6 +156,7 @@ func push_bead(bead: Node, animate: bool) -> void:
 	beads.append(bead)
 	bead.current_column = index
 	bead.z_index = 0
+	_tint_art()
 	var slot := slot_position(beads.size() - 1)
 	if animate and bead.is_inside_tree():
 		var tween: Tween = bead.move_to(slot)
@@ -105,10 +169,14 @@ func push_bead(bead: Node, animate: bool) -> void:
 
 ## Removes and returns the top bead (null if empty). The caller decides where it goes.
 func pop_top() -> Node:
-	return null if beads.is_empty() else beads.pop_back()
+	if beads.is_empty():
+		return null
+	var bead = beads.pop_back()
+	_tint_art()
+	return bead
 
 
-## Full stack, all one colour, and matching the target colour (wildcard ropes accept any colour).
+## Full stack, all one colour. Any colour may be collected on any cord.
 func is_complete() -> bool:
 	if beads.size() != capacity:
 		return false
@@ -159,16 +227,17 @@ func _draw() -> void:
 		draw_rect(Rect2(-40, -10, 80, BOTTOM_Y + 80), Color(1, 1, 0.85, 0.18))
 	if glow > 0.0:
 		draw_circle(slot_position(capacity - 1), 62.0, Color(1.0, 0.92, 0.45, 0.4 * glow))
-	# Braided cord: main colour with a lighter strand down the middle.
-	draw_line(Vector2.ZERO, Vector2(0, BOTTOM_Y + 30), rope.darkened(0.2), ROPE_WIDTH)
-	draw_line(Vector2(-2, 0), Vector2(-2, BOTTOM_Y + 30), rope.lightened(0.25), 2.0)
-	# Tassel at the bottom.
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(-8, BOTTOM_Y + 30), Vector2(8, BOTTOM_Y + 30), Vector2(12, BOTTOM_Y + 58), Vector2(-12, BOTTOM_Y + 58),
-	]), rope)
-	# Brass cap.
-	draw_circle(Vector2.ZERO, 13.0, BRASS)
-	draw_circle(Vector2.ZERO, 7.0, BRASS.darkened(0.25))
+	if not _has_art:
+		# Braided cord: main colour with a lighter strand down the middle.
+		draw_line(Vector2.ZERO, Vector2(0, BOTTOM_Y + 30), rope.darkened(0.2), ROPE_WIDTH)
+		draw_line(Vector2(-2, 0), Vector2(-2, BOTTOM_Y + 30), rope.lightened(0.25), 2.0)
+		# Tassel at the bottom.
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(-8, BOTTOM_Y + 30), Vector2(8, BOTTOM_Y + 30), Vector2(12, BOTTOM_Y + 58), Vector2(-12, BOTTOM_Y + 58),
+		]), rope)
+		# Brass cap.
+		draw_circle(Vector2.ZERO, 13.0, BRASS)
+		draw_circle(Vector2.ZERO, 7.0, BRASS.darkened(0.25))
 	# Completion check on the cap.
 	if is_complete():
 		var c := Vector2(0, -30)
