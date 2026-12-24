@@ -1,0 +1,127 @@
+name: emulator-check
+
+# Diagnostic run: builds an emulator-capable APK (x86_64), launches it on an Android
+# emulator, and publishes the log and a screenshot. Use when the game misbehaves on a
+# phone and we need the actual Android log. Run by hand only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit or branch to test"
+        required: false
+        default: "main"
+
+permissions:
+  contents: write
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Godot and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/bin/godot
+            ~/.local/share/godot/export_templates
+          key: godot-4.8-stable-linux
+
+      - name: Install Godot and export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/4.8-stable"
+          curl -sSLo godot.zip "${base}/Godot_v4.8-stable_linux.x86_64.zip"
+          curl -sSLo templates.tpz "${base}/Godot_v4.8-stable_export_templates.tpz"
+          unzip -q godot.zip
+          sudo mv "Godot_v4.8-stable_linux.x86_64" /usr/local/bin/godot
+          sudo chmod +x /usr/local/bin/godot
+          mkdir -p ~/.local/share/godot/export_templates/4.8.stable
+          unzip -q templates.tpz -d templates_tmp
+          mv templates_tmp/templates/* ~/.local/share/godot/export_templates/4.8.stable/
+
+      - name: Point Godot at the runner's SDKs
+        run: |
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.8.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          EOF
+
+      - name: Build the Snug Ads Android module
+        run: |
+          cd admob_plugin
+          gradle wrapper --gradle-version 8.10
+          ./gradlew --no-daemon assembleRelease
+          mkdir -p ../android/plugins
+          cp build/outputs/aar/*-release.aar ../android/plugins/SnugAds.aar
+
+      - name: Export an emulator APK (adds x86_64)
+        run: |
+          # The phone build is arm64 only; emulators on these runners are x86_64.
+          sed -i 's|architectures/x86_64=false|architectures/x86_64=true|' export_presets.cfg
+          mkdir -p build
+          godot --headless --path . --install-android-build-template --export-debug "Android" build/emu.apk
+          ls -la build/emu.apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Launch on the emulator and capture the log
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: |
+            set -x
+            adb logcat -c || true
+            timeout 300 adb install -r build/emu.apk
+            timeout 60 adb shell monkey -p com.snugpuzzle.ballsort -c android.intent.category.LAUNCHER 1
+            sleep 30
+            timeout 60 adb exec-out screencap -p > emulator-shot.png || true
+            timeout 60 adb logcat -d > emulator-log.txt || true
+            # A short, readable extract of what matters.
+            grep -iE "godot|snugads|AndroidRuntime|FATAL|ANR|ads|Exception|error" emulator-log.txt \
+              | tail -200 > emulator-summary.txt || true
+            echo "=== SUMMARY ==="
+            cat emulator-summary.txt
+
+      - name: Publish the log and screenshot
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NOTES="Emulator diagnostic for ${{ inputs.ref }} (run #${GITHUB_RUN_NUMBER})."
+          FILES=""
+          for f in emulator-log.txt emulator-summary.txt emulator-shot.png; do
+            [ -f "$f" ] && FILES="$FILES $f"
+          done
+          if [ -n "$FILES" ]; then
+            if gh release view emulator-debug >/dev/null 2>&1; then
+              gh release upload emulator-debug $FILES --clobber
+              gh release edit emulator-debug --notes "$NOTES"
+            else
+              gh release create emulator-debug $FILES --prerelease \
+                --title "Emulator diagnostics" --notes "$NOTES"
+            fi
+          fi
