@@ -7,7 +7,7 @@ extends Node2D
 ## gloss and the icon but takes the skin's colour. If a sprite is ever missing the bead
 ## falls back to drawing itself, so the game still runs.
 
-const RADIUS := 26.0
+const RADIUS := 30.0
 const SPRITE_NAMES := ["white", "gold", "green", "orange", "red", "blue", "purple"]
 
 ## Pattern per colour id, matching the reference art (0 silver check, 1 gold star, ...).

@@ -5,13 +5,14 @@ extends Node2D
 
 const BeadScript = preload("res://scripts/Bead.gd")
 
-const BOTTOM_Y := 660.0      # local y of the bottom bead slot
-const BEAD_GAP := 58.0
+const BOTTOM_Y := 660.0      # default local y of the bottom bead slot
+const BEAD_GAP := 66.0
 const ROPE_WIDTH := 8.0
 const BRASS := Color("#c9a24a")
 const WILDCARD_ROPE := Color("#8c7a66")
 const GLOW_SECONDS := 1.2
 
+var bottom_y := BOTTOM_Y     # the board stretches this to fit the screen
 var index := 0
 var capacity := 4
 var target_colour := -1
@@ -35,11 +36,15 @@ var _sway_tween: Tween
 var _glow_tween: Tween
 
 
-func setup(p_index: int, p_target: int, p_skin: String, p_capacity: int) -> void:
+func setup(p_index: int, p_target: int, p_skin: String, p_capacity: int, p_bottom_y: float = BOTTOM_Y) -> void:
+	bottom_y = p_bottom_y
 	index = p_index
 	target_colour = p_target
 	skin = p_skin
 	capacity = p_capacity
+	_build_art()                 # needs bottom_y, so it is built here and not in _ready
+	if _particles:
+		_particles.position = slot_position(capacity - 1)
 	queue_redraw()
 
 
@@ -57,8 +62,6 @@ func _ready() -> void:
 	_particles.gravity = Vector2(0, 420)
 	_particles.scale_amount_min = 3.0
 	_particles.scale_amount_max = 6.0
-	_particles.position = slot_position(capacity - 1)
-	_build_art()
 	add_child(_particles)
 
 
@@ -66,10 +69,10 @@ func _ready() -> void:
 ## at the rod, and the knotted tassel at the bottom. Skipped if the art is missing, in
 ## which case _draw() falls back to drawing the cord itself.
 func _build_art() -> void:
-	if not ResourceLoader.exists(ART_ROPE):
+	if _has_art or not ResourceLoader.exists(ART_ROPE):
 		return
 	_has_art = true
-	var length := BOTTOM_Y + 34.0
+	var length := bottom_y + 34.0
 	var rope_tex: Texture2D = load(ART_ROPE)
 	var sx := ART_CORD_WIDTH / float(rope_tex.get_width())
 	_rope = Sprite2D.new()
@@ -125,7 +128,7 @@ func rope_colour() -> Color:
 
 
 func slot_position(i: int) -> Vector2:
-	return Vector2(0.0, BOTTOM_Y - float(i) * BEAD_GAP)
+	return Vector2(0.0, bottom_y - float(i) * BEAD_GAP)
 
 
 func top_bead() -> Node:
@@ -224,16 +227,16 @@ func _set_glow(value: float) -> void:
 func _draw() -> void:
 	var rope := rope_colour()
 	if highlighted:
-		draw_rect(Rect2(-40, -10, 80, BOTTOM_Y + 80), Color(1, 1, 0.85, 0.18))
+		draw_rect(Rect2(-40, -10, 80, bottom_y + 80), Color(1, 1, 0.85, 0.18))
 	if glow > 0.0:
 		draw_circle(slot_position(capacity - 1), 62.0, Color(1.0, 0.92, 0.45, 0.4 * glow))
 	if not _has_art:
 		# Braided cord: main colour with a lighter strand down the middle.
-		draw_line(Vector2.ZERO, Vector2(0, BOTTOM_Y + 30), rope.darkened(0.2), ROPE_WIDTH)
-		draw_line(Vector2(-2, 0), Vector2(-2, BOTTOM_Y + 30), rope.lightened(0.25), 2.0)
+		draw_line(Vector2.ZERO, Vector2(0, bottom_y + 30), rope.darkened(0.2), ROPE_WIDTH)
+		draw_line(Vector2(-2, 0), Vector2(-2, bottom_y + 30), rope.lightened(0.25), 2.0)
 		# Tassel at the bottom.
 		draw_colored_polygon(PackedVector2Array([
-			Vector2(-8, BOTTOM_Y + 30), Vector2(8, BOTTOM_Y + 30), Vector2(12, BOTTOM_Y + 58), Vector2(-12, BOTTOM_Y + 58),
+			Vector2(-8, bottom_y + 30), Vector2(8, bottom_y + 30), Vector2(12, bottom_y + 58), Vector2(-12, bottom_y + 58),
 		]), rope)
 		# Brass cap.
 		draw_circle(Vector2.ZERO, 13.0, BRASS)

@@ -8,8 +8,8 @@ const ColumnScript = preload("res://scripts/BeadColumn.gd")
 const GameplayUIScript = preload("res://scripts/GameplayUI.gd")
 const SortLogic = preload("res://scripts/SortLogic.gd")
 
-const ROD_Y := 326.0
-const TOP_Y := 340.0               # global y of the rope caps
+const ROD_FRACTION := 0.205        # where the rod hangs, as a share of screen height
+const FLOOR_FRACTION := 0.80       # where the lowest bead sits
 const DRAG_THRESHOLD := 14.0       # px before a press counts as a drag
 const COMBO_WINDOW := 2.5          # seconds between good placements that keep a combo alive
 const MAX_EXTRA_ROPES := 2
@@ -34,6 +34,9 @@ var history: Array = []           # {"from": int, "to": int}, newest last
 var solution: Array = []          # [from, to] pairs that solve the level (used by tests)
 var extra_ropes := 0
 var spacing := 80.0
+var rod_y := 326.0                 # set from the screen height in setup()
+var top_y := 340.0
+var cord_bottom := 660.0
 var ended := false
 var selected := -1
 
@@ -57,9 +60,21 @@ func _exit_tree() -> void:
 		GameManager.revive_granted.disconnect(_on_revive)
 
 
+## Hangs the rod and sizes the cords to the screen, so the board fills the space
+## between the HUD and the booster tray on any phone shape.
+func _measure_screen() -> void:
+	var height := get_viewport_rect().size.y
+	if height < 100.0:
+		height = 1280.0
+	rod_y = height * ROD_FRACTION
+	top_y = rod_y + 16.0
+	cord_bottom = height * FLOOR_FRACTION - top_y
+
+
 ## Builds the level. Call after the board is in the scene tree.
 func setup(p_level: int) -> void:
 	level = p_level
+	_measure_screen()
 	var cfg: Dictionary = GameManager.config_for_current(level)
 	colours = int(cfg.colours)
 	skin = GameManager.equipped_skin
@@ -73,7 +88,7 @@ func setup(p_level: int) -> void:
 		# Every cord accepts every colour, as in classic ball sort.
 		var col = ColumnScript.new()
 		add_child(col)
-		col.setup(i, -1, skin, SortLogic.CAPACITY)
+		col.setup(i, -1, skin, SortLogic.CAPACITY, cord_bottom)
 		for c in state[i]:
 			var bead = BeadScript.new()
 			bead.setup(int(c), skin, i)
@@ -99,7 +114,7 @@ func _layout(animated: bool) -> void:
 		var col = columns[i]
 		col.index = i
 		var x := 40.0 + spacing * (float(i) + 0.5)
-		var target_pos := Vector2(x, TOP_Y)
+		var target_pos := Vector2(x, top_y)
 		if animated:
 			var tween := create_tween()
 			tween.tween_property(col, "position", target_pos, 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -111,7 +126,7 @@ func _layout(animated: bool) -> void:
 
 ## Which column is under a screen point (board local = screen), or -1.
 func _column_at(pos: Vector2) -> int:
-	if pos.y < ROD_Y - 10.0 or pos.y > TOP_Y + ColumnScript.BOTTOM_Y + 60.0:
+	if pos.y < rod_y - 10.0 or pos.y > top_y + cord_bottom + 60.0:
 		return -1
 	for i in columns.size():
 		if absf(pos.x - columns[i].position.x) <= spacing * 0.5:
@@ -410,12 +425,15 @@ func _on_revive(seconds: float) -> void:
 # --- Drawing ----------------------------------------------------------------------
 
 func _draw() -> void:
-	# Brass rod with knobs.
-	var brass := Color("#b8862e")
-	draw_line(Vector2(24, ROD_Y), Vector2(696, ROD_Y), brass, 12.0)
-	draw_line(Vector2(24, ROD_Y - 3), Vector2(696, ROD_Y - 3), Color("#f3d57a"), 3.0)
-	draw_circle(Vector2(20, ROD_Y), 14.0, brass)
-	draw_circle(Vector2(700, ROD_Y), 14.0, brass)
+	# Brass rod with turned ends, as in the design.
+	var brass := Color("#c08f33")
+	draw_line(Vector2(30, rod_y), Vector2(690, rod_y), brass.darkened(0.22), 22.0)
+	draw_line(Vector2(30, rod_y), Vector2(690, rod_y), brass, 17.0)
+	draw_line(Vector2(30, rod_y - 5), Vector2(690, rod_y - 5), Color("#f6dd92"), 4.0)
+	for end_x in [26.0, 694.0]:
+		draw_circle(Vector2(end_x, rod_y), 19.0, brass.darkened(0.25))
+		draw_circle(Vector2(end_x, rod_y), 15.0, brass)
+		draw_circle(Vector2(end_x - 4.0, rod_y - 5.0), 5.0, Color(1, 1, 1, 0.45))
 	# Ghost preview: where the dragged bead would land.
 	if _dragging and _ghost_target >= 0 and _drag_bead != null:
 		var col = columns[_ghost_target]

@@ -10,7 +10,7 @@ const WinScript = preload("res://scripts/WinScreen.gd")
 const FailScript = preload("res://scripts/FailScreen.gd")
 const RateScript = preload("res://scripts/RatePrompt.gd")
 
-var _bg: ColorRect
+var _bg: TextureRect
 var _menu
 var _board
 var _win
@@ -21,7 +21,8 @@ var _rate
 func _ready() -> void:
 	UI.fill_screen(self)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE   # taps belong to the screens inside
-	_bg = ColorRect.new()
+	_bg = TextureRect.new()
+	_bg.stretch_mode = TextureRect.STRETCH_SCALE
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_bg)
@@ -43,8 +44,19 @@ func _ready() -> void:
 	_on_state_changed(GameManager.state)
 
 
+## Soft vertical wash rather than a flat fill, as in the design.
 func _paint_theme() -> void:
-	_bg.color = Catalog.theme_colour(GameManager.equipped_theme)
+	var base := Catalog.theme_colour(GameManager.equipped_theme)
+	var grad := Gradient.new()
+	grad.set_color(0, base.lightened(0.12))
+	grad.set_color(1, base.darkened(0.07))
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.width = 8
+	tex.height = 256
+	tex.fill_from = Vector2(0.5, 0.0)
+	tex.fill_to = Vector2(0.5, 1.0)
+	_bg.texture = tex
 
 
 func _on_level_started(level: int) -> void:
