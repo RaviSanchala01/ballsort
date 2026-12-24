@@ -14,6 +14,8 @@ config/features=PackedStringArray("4.8", "GL Compatibility")
 
 GameManager="*res://scripts/GameManager.gd"
 Feedback="*res://scripts/Feedback.gd"
+LiveOps="*res://scripts/LiveOps.gd"
+Ads="*res://scripts/Ads.gd"
 
 [display]
 

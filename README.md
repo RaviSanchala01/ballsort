@@ -32,3 +32,19 @@ Tap a string to pick it up, then tap another string to drop the top bead on it. 
 - Both must exit 0 with no `SCRIPT ERROR` or `FAIL` lines. CI enforces this. Tests are scenes because autoloads (GameManager, Feedback) are not visible to `-s` scripts.
 - Test APK: push a tag, e.g. `git tag v0.1.0 && git push origin v0.1.0`. The workflow runs the self-test, exports the APK, and attaches it to that tag's release. Builds never run on ordinary pushes, to save private-repo minutes.
 - `keys/debug.keystore` is a public test key, committed on purpose so test installs can update each other. It is not the Play upload key.
+
+
+## Status (24 Dec 2026)
+- [x] Bead Sort Master design: beads with 10 patterns, cords, boosters, timer, win and fail screens, zigzag level path, daily challenge with login calendar, shop with Cords & Caps (7 skins), Boosters and Themes (3 backgrounds).
+- [x] Difficulty: 2 to 10 colours over the first 16 levels, a harder time limit every fifth level, 60 levels.
+- [x] Live Ops client (fetch with 5 s timeout, offline cache, resolver ported from the guide). Game id `ballsort` must be added to the snug-liveops dashboard before it returns anything.
+- [x] Rating prompt (first at level 5, then every 5 levels, after a 2-star win or better).
+- [~] Ads: full-screen and rewarded ads are TEST cards with the guard rules final. Real AdMob needs the plugin and unit IDs.
+- [~] In-app purchases: TEST purchases only. Real Play Billing needs the plugin and Play Console products.
+- [ ] Firebase Remote Config A/B tests: needs the Firebase plugin and google-services.json.
+
+## Tests
+- `tests/SelfTest.tscn`: rules, levels, economy, board replay.
+- `tests/IntegrationTest.tscn`: real Main scene with taps, drags and a booster.
+- `tests/FeatureTest.tscn`: catalogue, difficulty, daily and login, Live Ops resolver, ad guards, purchases, rating rules.
+- `tests/Shots.tscn`: renders the real screens to /tmp/shots under `xvfb-run` for visual checks.

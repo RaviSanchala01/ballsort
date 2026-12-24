@@ -11,6 +11,7 @@ const BOOSTERS := [
 	["undo", "UNDO"], ["extra_rope", "EXTRA ROPE"], ["freeze", "FREEZE"], ["shuffle", "SHUFFLE"],
 ]
 const STAR_COLOUR := Color("#ffd93d")
+const UI = preload("res://scripts/UI.gd")
 
 var time_limit := 30.0
 var time_left := 30.0
@@ -79,17 +80,21 @@ func _build() -> void:
 	_banner.pivot_offset = Vector2(DESIGN_WIDTH / 2.0, 20)
 	_banner.visible = false
 
+	# Booster bar: four equal buttons, centred, a fixed margin from each side and the bottom.
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	margin.offset_top = -132.0
+	margin.offset_bottom = -40.0
+	margin.add_theme_constant_override("margin_left", 24)
+	margin.add_theme_constant_override("margin_right", 24)
+	add_child(margin)
 	var bar := HBoxContainer.new()
-	bar.position = Vector2(24, 1150)
-	bar.size = Vector2(DESIGN_WIDTH - 48.0, 92)
-	bar.add_theme_constant_override("separation", 10)
-	add_child(bar)
+	bar.add_theme_constant_override("separation", 12)
+	margin.add_child(bar)
 	for pair in BOOSTERS:
 		var id: String = pair[0]
-		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(150, 92)
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.add_theme_font_size_override("font_size", 20)
+		var btn := UI.button(pair[1], UI.BLUE, 22, Vector2(150, 92))
+		btn.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 		btn.pressed.connect(func(): booster_pressed.emit(id))
 		bar.add_child(btn)
 		_booster_buttons[id] = btn
@@ -190,8 +195,9 @@ func refresh_boosters() -> void:
 	for pair in BOOSTERS:
 		var id: String = pair[0]
 		var btn: Button = _booster_buttons[id]
-		btn.text = "%s\n%d" % [pair[1], int(GameManager.inventory.get(id, 0))]
-		btn.disabled = int(GameManager.inventory.get(id, 0)) <= 0
+		var count := int(GameManager.inventory.get(id, 0))
+		btn.text = "%s\n%d left" % [pair[1], count]
+		btn.disabled = count <= 0
 
 
 static func _format_int(n: int) -> String:

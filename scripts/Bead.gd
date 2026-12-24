@@ -5,7 +5,8 @@ extends Node2D
 const RADIUS := 26.0
 
 ## Pattern per colour id, matching the reference art (0 silver check, 1 gold star, ...).
-const PATTERNS := ["check", "star", "leaf", "swirl", "gem", "drop", "moon"]
+const Catalog = preload("res://scripts/Catalog.gd")
+const PATTERNS := ["check", "star", "leaf", "swirl", "gem", "drop", "moon", "heart", "bolt", "clover"]
 
 var color_id := 0
 var pattern_type := "check"
@@ -29,21 +30,8 @@ func setup(p_colour: int, p_skin: String, p_column: int) -> void:
 
 ## Colour for a bead of `colour_id` in skin `skin_id`. Falls back to the classic palette.
 static func colour_for(skin_id: String, colour_id: int) -> Color:
-	var palette: Array = _palette(skin_id)
+	var palette: Array = Catalog.palette(skin_id)
 	return palette[colour_id % palette.size()]
-
-
-static func _palette(skin_id: String) -> Array:
-	match skin_id:
-		"sweet_candy":
-			return [Color("#ffb3c7"), Color("#fff07a"), Color("#8ee3a1"), Color("#ffc27a"),
-				Color("#ff7a9a"), Color("#8ec5ff"), Color("#c9a3ff")]
-		"neon_cyber":
-			return [Color("#c8fbff"), Color("#fff44f"), Color("#39ff88"), Color("#ff8c2b"),
-				Color("#ff2e6e"), Color("#2b8cff"), Color("#b04bff")]
-		_:
-			return [Color("#e8eef5"), Color("#ffd93d"), Color("#4fbf6a"), Color("#ff9f43"),
-				Color("#ff5b5b"), Color("#4d96ff"), Color("#9b6bff")]
 
 
 ## Glides to `pos` (local to the column). Returns the tween so callers can chain on it.
@@ -108,6 +96,16 @@ func _draw_pattern(ink: Color) -> void:
 			draw_circle(Vector2(0, 4), 7.0, ink)
 		"moon":
 			draw_arc(Vector2.ZERO, 10.0, PI * 0.5, PI * 1.5, 16, ink, 4.0)
+		"heart":
+			draw_circle(Vector2(-5, -3), 5.5, ink)
+			draw_circle(Vector2(5, -3), 5.5, ink)
+			draw_colored_polygon(PackedVector2Array([Vector2(-10, -1), Vector2(10, -1), Vector2(0, 11)]), ink)
+		"bolt":
+			draw_colored_polygon(PackedVector2Array([Vector2(3, -13), Vector2(-7, 2), Vector2(0, 2),
+				Vector2(-3, 13), Vector2(7, -2), Vector2(0, -2)]), ink)
+		"clover":
+			for a in [0.0, PI * 0.5, PI, PI * 1.5]:
+				draw_circle(Vector2(cos(a), sin(a)) * 6.0, 5.0, ink)
 
 
 static func _star(outer: float, inner: float, points: int) -> PackedVector2Array:

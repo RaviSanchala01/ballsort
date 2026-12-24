@@ -76,6 +76,7 @@ jobs:
           }
           run_test res://tests/SelfTest.tscn
           run_test res://tests/IntegrationTest.tscn
+          run_test res://tests/FeatureTest.tscn
 
       - name: Export test APK
         run: |

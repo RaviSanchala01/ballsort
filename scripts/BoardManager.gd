@@ -60,13 +60,13 @@ func _exit_tree() -> void:
 ## Builds the level. Call after the board is in the scene tree.
 func setup(p_level: int) -> void:
 	level = p_level
-	var cfg: Dictionary = GameManager.level_config(level)
+	var cfg: Dictionary = GameManager.config_for_current(level)
 	colours = int(cfg.colours)
 	skin = GameManager.equipped_skin
 	var built: Dictionary = SortLogic.scramble(colours, int(cfg.scramble_moves), int(cfg.seed))
 	par = int(built.moves)
 	solution = built.solution
-	time_limit = par * SECONDS_PER_PAR_MOVE + BASE_SECONDS
+	time_limit = (par * SECONDS_PER_PAR_MOVE + BASE_SECONDS) * float(cfg.get("time_factor", 1.0))
 
 	var state: Array = built.state
 	for i in state.size():

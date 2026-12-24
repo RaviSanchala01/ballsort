@@ -1,68 +1,86 @@
 extends Control
-## Bead collection and shop: buy and equip bead skins. Cords, boosters and themes come later.
+## Bead collection and shop, with three tabs like the reference: Cords & Caps (bead skins),
+## Boosters (with the test store offers), and Themes (background colours).
+
+signal closed
+
+const UI = preload("res://scripts/UI.gd")
+const Catalog = preload("res://scripts/Catalog.gd")
 
 var _coins_label: Label
 var _gems_label: Label
-var _rows := {}
+var _tab := "cords"
+var _tab_buttons := {}
+var _content: VBoxContainer
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
-	_build()
-	GameManager.wallet_changed.connect(refresh)
-
-
-func _build() -> void:
 	var bg := ColorRect.new()
 	bg.color = Color("#f3e3c9")
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
-	var title := _label("BEAD COLLECTION & SHOP", Vector2(0, 60), 40, Color("#5a3d1e"))
-	title.size.x = 720.0
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var root := VBoxContainer.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.offset_left = 28.0
+	root.offset_right = -28.0
+	root.offset_top = 36.0
+	root.offset_bottom = -36.0
+	root.add_theme_constant_override("separation", 18)
+	add_child(root)
 
-	_coins_label = _label("", Vector2(60, 140), 30, Color("#5a3d1e"))
-	_gems_label = _label("", Vector2(400, 140), 30, Color("#7a3dbf"))
+	root.add_child(UI.label("BEAD COLLECTION & SHOP", 40, UI.INK))
 
-	var back := Button.new()
-	back.text = "BACK"
-	back.position = Vector2(60, 1100)
-	back.size = Vector2(600, 90)
-	back.add_theme_font_size_override("font_size", 30)
-	back.pressed.connect(close)
-	add_child(back)
+	var wallet := HBoxContainer.new()
+	root.add_child(wallet)
+	_coins_label = UI.label("", 30, UI.BROWN, HORIZONTAL_ALIGNMENT_LEFT)
+	_coins_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wallet.add_child(_coins_label)
+	_gems_label = UI.label("", 30, UI.PURPLE, HORIZONTAL_ALIGNMENT_RIGHT)
+	_gems_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wallet.add_child(_gems_label)
 
-	var y := 230.0
-	for id in GameManager.SKINS:
-		var btn := Button.new()
-		btn.position = Vector2(60, y)
-		btn.size = Vector2(600, 110)
-		btn.add_theme_font_size_override("font_size", 28)
-		btn.pressed.connect(func(): _on_skin_pressed(id))
-		add_child(btn)
-		_rows[id] = btn
-		y += 130.0
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 10)
+	root.add_child(tabs)
+	for pair in [["cords", "Cords & Caps"], ["boosters", "Boosters"], ["themes", "Themes"]]:
+		var btn := UI.button(pair[1], UI.BROWN, 24, Vector2(200, 76))
+		btn.pressed.connect(func(): _select_tab(pair[0]))
+		tabs.add_child(btn)
+		_tab_buttons[pair[0]] = btn
 
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root.add_child(scroll)
+	_content = VBoxContainer.new()
+	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content.add_theme_constant_override("separation", 14)
+	scroll.add_child(_content)
 
-func _label(text: String, pos: Vector2, font_size: int, colour: Color) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.position = pos
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_color", colour)
-	add_child(l)
-	return l
+	var back := UI.button("BACK", UI.BROWN, 30, Vector2(600, 90))
+	back.pressed.connect(func():
+		close()
+		closed.emit())
+	root.add_child(back)
+
+	GameManager.wallet_changed.connect(refresh)
 
 
 func open() -> void:
-	refresh()
 	visible = true
+	refresh()
 
 
 func close() -> void:
 	visible = false
+
+
+func _select_tab(tab: String) -> void:
+	_tab = tab
+	refresh()
 
 
 func refresh() -> void:
@@ -70,23 +88,109 @@ func refresh() -> void:
 		return
 	_coins_label.text = "%s coins" % GameManager.coins
 	_gems_label.text = "%s gems" % GameManager.gems
-	for id in _rows:
-		var item: Dictionary = GameManager.SKINS[id]
-		var status := ""
-		if id == GameManager.equipped_skin:
-			status = "EQUIPPED"
-		elif GameManager.owns_skin(id):
-			status = "TAP TO EQUIP"
-		elif int(item.price) == 0:
-			status = "FREE"
-		else:
-			status = "%d %s" % [int(item.price), item.currency]
-		_rows[id].text = "%s\n%s" % [item.name, status]
+	for id in _tab_buttons:
+		_tab_buttons[id].add_theme_stylebox_override("normal", UI.box(UI.GOLD if id == _tab else UI.BROWN))
+	for child in _content.get_children():
+		child.queue_free()
+	match _tab:
+		"cords":
+			for id in Catalog.SKINS:
+				_content.add_child(_skin_row(id))
+		"boosters":
+			for id in Catalog.BOOSTERS:
+				_content.add_child(_booster_row(id))
+			_content.add_child(UI.label("Offers (test purchases)", 26, UI.BROWN))
+			for id in Catalog.PRODUCTS:
+				_content.add_child(_product_row(id))
+		"themes":
+			for id in Catalog.THEMES:
+				_content.add_child(_theme_row(id))
 
 
-func _on_skin_pressed(id: String) -> void:
+func _row(title: String, subtitle: String, swatch: Control, button: Button) -> PanelContainer:
+	var card := UI.panel(UI.CREAM, 22, 16)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 16)
+	card.add_child(line)
+	if swatch:
+		line.add_child(swatch)
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var title_label := UI.label(title, 26, UI.INK, HORIZONTAL_ALIGNMENT_LEFT)
+	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.add_child(title_label)
+	var sub_label := UI.label(subtitle, 20, UI.BROWN, HORIZONTAL_ALIGNMENT_LEFT)
+	sub_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.add_child(sub_label)
+	line.add_child(text)
+	button.custom_minimum_size = Vector2(200, 72)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	line.add_child(button)
+	return card
+
+
+func _skin_row(id: String) -> PanelContainer:
+	var item: Dictionary = Catalog.SKINS[id]
+	var palette: Array = Catalog.palette(id)
+	var swatch := Control.new()
+	swatch.custom_minimum_size = Vector2(120, 56)
+	swatch.draw.connect(func():
+		for i in 5:
+			swatch.draw_circle(Vector2(14 + i * 24, 28), 11.0, palette[i * 2 % palette.size()]))
+	var owned := GameManager.owns_skin(id)
+	var text := "EQUIPPED" if id == GameManager.equipped_skin else ("EQUIP" if owned else _price_text(item))
+	var button := UI.button(text, UI.GREEN if owned else UI.GOLD, 22, Vector2(200, 72))
+	button.disabled = id == GameManager.equipped_skin
+	button.pressed.connect(func(): _on_skin(id))
+	return _row(item.name, "Bead colours", swatch, button)
+
+
+func _booster_row(id: String) -> PanelContainer:
+	var item: Dictionary = Catalog.BOOSTERS[id]
+	var count := int(GameManager.inventory.get(id, 0))
+	var button := UI.button("BUY %d coins" % int(item.price), UI.GOLD, 22, Vector2(200, 72))
+	button.pressed.connect(func(): GameManager.buy_booster(id))
+	return _row(item.name, "You have %d" % count, null, button)
+
+
+func _product_row(id: String) -> PanelContainer:
+	var item: Dictionary = Catalog.PRODUCTS[id]
+	var done: bool = item.removes_ads and GameManager.removes_ads
+	var button := UI.button("OWNED" if done else "BUY %s" % item.label, UI.GREEN if done else UI.PURPLE, 22, Vector2(200, 72))
+	button.disabled = done
+	button.pressed.connect(func(): GameManager.purchase(id))
+	return _row(item.name, "Test purchase: no money is charged", null, button)
+
+
+func _theme_row(id: String) -> PanelContainer:
+	var item: Dictionary = Catalog.THEMES[id]
+	var swatch := ColorRect.new()
+	swatch.color = Catalog.theme_colour(id)
+	swatch.custom_minimum_size = Vector2(120, 56)
+	var owned := GameManager.owns_theme(id)
+	var text := "EQUIPPED" if id == GameManager.equipped_theme else ("EQUIP" if owned else "BUY %d coins" % int(item.price))
+	var button := UI.button(text, UI.GREEN if owned else UI.GOLD, 22, Vector2(200, 72))
+	button.disabled = id == GameManager.equipped_theme
+	button.pressed.connect(func(): _on_theme(id))
+	return _row(item.name, "Background colour", swatch, button)
+
+
+func _price_text(item: Dictionary) -> String:
+	if int(item.price) == 0:
+		return "FREE"
+	return "%d %s" % [int(item.price), item.currency]
+
+
+func _on_skin(id: String) -> void:
 	if GameManager.owns_skin(id):
 		GameManager.equip_skin(id)
 	else:
 		GameManager.buy_skin(id)
+	refresh()
+
+
+func _on_theme(id: String) -> void:
+	if not GameManager.owns_theme(id):
+		GameManager.buy_theme(id)
+	GameManager.equip_theme(id)
 	refresh()

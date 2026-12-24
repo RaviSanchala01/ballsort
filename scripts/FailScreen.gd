@@ -1,5 +1,7 @@
 extends CanvasLayer
-## Time's up overlay: revive once per level (simulated video), try again, or go to the menu.
+## Time's up overlay: one revive per level (rewarded video), try again, or go to the menu.
+
+const UI = preload("res://scripts/UI.gd")
 
 var _root: Control
 var _revive_btn: Button
@@ -11,40 +13,27 @@ func _ready() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.visible = false
 	add_child(_root)
+	_root.add_child(UI.full_rect_dim(0.55))
 
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.55)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(dim)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 20)
+	box.add_child(UI.label("TIME'S UP!", 52, UI.RED))
+	box.add_child(UI.label("Watch a short video for 15 more seconds?", 26, UI.INK))
 
-	var panel := Panel.new()
-	panel.position = Vector2(60, 340)
-	panel.size = Vector2(600, 600)
-	_root.add_child(panel)
+	_revive_btn = UI.button("+15 SECONDS (watch video)", UI.GREEN, 28)
+	_revive_btn.pressed.connect(_on_revive)
+	box.add_child(_revive_btn)
+	var retry := UI.button("TRY AGAIN", UI.BLUE, 28)
+	retry.pressed.connect(_retry)
+	box.add_child(retry)
+	var menu := UI.button("MENU", UI.BROWN, 28)
+	menu.pressed.connect(GameManager.go_menu)
+	box.add_child(menu)
 
-	var title := Label.new()
-	title.text = "TIME'S UP!"
-	title.position = Vector2(0, 380)
-	title.size.x = 720.0
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 52)
-	title.add_theme_color_override("font_color", Color("#c0392b"))
-	_root.add_child(title)
-
-	_revive_btn = _button("+15 SECONDS (watch video)", Vector2(60, 520), _on_revive)
-	_button("TRY AGAIN", Vector2(60, 630), func(): GameManager.start_level(GameManager.current_level))
-	_button("MENU", Vector2(60, 740), GameManager.go_menu)
-
-
-func _button(text: String, pos: Vector2, handler: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.position = pos
-	b.size = Vector2(480, 80)
-	b.add_theme_font_size_override("font_size", 28)
-	b.pressed.connect(handler)
-	_root.add_child(b)
-	return b
+	var card := UI.panel(UI.CREAM, 30)
+	card.custom_minimum_size = Vector2(600, 0)
+	card.add_child(box)
+	_root.add_child(UI.centred(card))
 
 
 func show_result() -> void:
@@ -57,4 +46,11 @@ func hide_panel() -> void:
 
 
 func _on_revive() -> void:
-	GameManager.request_revive()
+	Ads.show_rewarded("15 more seconds", GameManager.request_revive)
+
+
+func _retry() -> void:
+	if str(GameManager.last_result.get("mode", "level")) == "daily":
+		GameManager.start_daily()
+	else:
+		GameManager.start_level(GameManager.current_level)
