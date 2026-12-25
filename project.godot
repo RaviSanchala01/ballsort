@@ -4,6 +4,12 @@
 config_version=5
 
 [application]
+config/icon="res://icons/icon_512.png"
+boot_splash/bg_color=Color(0.988, 0.918, 0.835, 1)
+boot_splash/image="res://art/logo.png"
+boot_splash/fullsize=false
+boot_splash/stretch_mode=0
+boot_splash/use_filter=true
 
 config/name="Bead Sort Master: Classic"
 config/description="Timed bead-sort puzzle. Sort every string to one colour before the clock runs out."
