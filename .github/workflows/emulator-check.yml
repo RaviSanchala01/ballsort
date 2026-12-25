@@ -100,7 +100,7 @@ jobs:
             adb logcat -c || true
             timeout 300 adb install -r build/emu.apk
             timeout 60 adb shell monkey -p com.snugpuzzle.ballsort -c android.intent.category.LAUNCHER 1
-            sleep 30
+            sleep 100
             timeout 60 adb exec-out screencap -p > emulator-shot.png || true
             timeout 60 adb logcat -d > emulator-log.txt || true
             # A short, readable extract of what matters.
