@@ -1,0 +1,114 @@
+# Builds only on purpose: a version tag (v*) or a manual run. No build on every push,
+# so private-repo minutes last. Test APK goes to the tag's release page. No artifacts.
+name: play-bundle
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.8-stable"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Point Godot at the runner's Android SDK and JDK
+        run: |
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.8.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          EOF
+          echo "ANDROID_HOME=${ANDROID_HOME}"
+          ls "${ANDROID_HOME}/build-tools" || true
+
+      - name: Cache Godot and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/bin/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-linux
+
+      - name: Install Godot and export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}"
+          curl -sSLo godot.zip "${base}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -sSLo templates.tpz "${base}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          sudo chmod +x /usr/local/bin/godot
+          mkdir -p ~/.local/share/godot/export_templates/4.8.stable
+          unzip -q templates.tpz -d templates_tmp
+          mv templates_tmp/templates/* ~/.local/share/godot/export_templates/4.8.stable/
+
+      - name: Import the art assets
+        run: godot --headless --path . --editor --quit || true
+
+      - name: Self-test and integration test (must pass)
+        run: |
+          set -o pipefail
+          run_test() {
+            # Godot can print a script error and still exit 0, so also scan the log.
+            godot --headless --path . "$1" 2>&1 | tee /tmp/test.log
+            code=${PIPESTATUS[0]}
+            if [ "$code" -ne 0 ]; then echo "Test exited with $code"; exit 1; fi
+            # "... at exit" lines are Godot's shutdown noise, not test failures.
+            if grep -v "at exit" /tmp/test.log | grep -qE "SCRIPT ERROR|Parse Error|Compile Error|^ERROR:|^FAIL"; then
+              echo "Test log contains an error or failure"; exit 1
+            fi
+          }
+          run_test res://tests/SelfTest.tscn
+          run_test res://tests/IntegrationTest.tscn
+          run_test res://tests/FeatureTest.tscn
+
+      - name: Build the Snug Ads Android module
+        run: |
+          cd admob_plugin
+          gradle wrapper --gradle-version 8.10
+          ./gradlew --no-daemon assembleRelease
+          mkdir -p ../android/plugins
+          cp build/outputs/aar/*-release.aar ../android/plugins/SnugAds.aar
+          ls -la ../android/plugins/
+
+      - name: Export release bundle (.aab)
+        run: |
+          mkdir -p build
+          # Release build (real ad units). Signed here with the debug key only so Godot will
+          # export; Claude re-signs it with the upload key, which never leaves Claude's machine.
+          sed -i 's|^gradle_build/export_format=0|gradle_build/export_format=1|' export_presets.cfg
+          sed -i 's|^keystore/release=""|keystore/release="res://keys/debug.keystore"|' export_presets.cfg
+          sed -i 's|^keystore/release_user=""|keystore/release_user="androiddebugkey"|' export_presets.cfg
+          sed -i 's|^keystore/release_password=""|keystore/release_password="android"|' export_presets.cfg
+          godot --headless --path . --install-android-build-template --export-release "Android" build/bead-sort-master-unsigned.aab
+          ls -la build
+
+      - name: Upload to the private draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api repos/${{ github.repository }}/releases --jq '.[] | select(.draft and .name=="play-bundle") | .id' | head -1)
+          if [ -z "$id" ]; then
+            id=$(gh api repos/${{ github.repository }}/releases -X POST -f tag_name=play-bundle -f name=play-bundle -F draft=true --jq .id)
+          fi
+          for a in $(gh api repos/${{ github.repository }}/releases/$id/assets --jq '.[].id'); do gh api -X DELETE repos/${{ github.repository }}/releases/assets/$a; done
+          curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+            --data-binary @build/bead-sort-master-unsigned.aab \
+            "https://uploads.github.com/repos/${{ github.repository }}/releases/$id/assets?name=bead-sort-master-unsigned.aab" | head -c 300

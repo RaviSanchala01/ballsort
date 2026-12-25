@@ -112,9 +112,12 @@ func refresh() -> void:
 			_content.add_child(_free_coins_row())
 			for id in Catalog.BOOSTERS:
 				_content.add_child(_booster_row(id))
-			_content.add_child(UI.label("Offers (test purchases)", 26, UI.BROWN))
-			for id in Catalog.PRODUCTS:
-				_content.add_child(_product_row(id))
+			# Real-money offers only appear once Play Billing is connected (1.0.1).
+			# Debug builds keep the simulated ones so the flow stays testable.
+			if OS.is_debug_build():
+				_content.add_child(UI.label("Offers (test purchases)", 26, UI.BROWN))
+				for id in Catalog.PRODUCTS:
+					_content.add_child(_product_row(id))
 		"themes":
 			for id in Catalog.THEMES:
 				_content.add_child(_theme_row(id))
