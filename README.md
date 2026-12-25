@@ -1,4 +1,4 @@
-# Ball Sort: Classic Timed
+# Bead Sort Master: Classic
 
 Timed bead-sort puzzle for Android. Sort every string to one colour before the clock runs out.
 

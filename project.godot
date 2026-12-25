@@ -5,7 +5,7 @@ config_version=5
 
 [application]
 
-config/name="Ball Sort: Classic Timed"
+config/name="Bead Sort Master: Classic"
 config/description="Timed bead-sort puzzle. Sort every string to one colour before the clock runs out."
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")

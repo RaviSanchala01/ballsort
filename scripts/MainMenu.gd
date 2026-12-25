@@ -6,7 +6,8 @@ const UI = preload("res://scripts/UI.gd")
 const ShopScript = preload("res://scripts/ShopScreen.gd")
 const DailyScript = preload("res://scripts/DailyScreen.gd")
 
-const GAME_TITLE := "BEAD SORT MASTER"   # change here if the final title changes
+const LOGO_PATH := "res://art/logo.png"
+const LOGO_WIDTH := 320.0
 const NODE_SPACING := 150.0
 const NODE_DIAMETER := 104.0
 const PATH_X := 360.0
@@ -20,6 +21,7 @@ var _map_canvas: Control
 var _play_btn: Button
 var _shop
 var _daily
+var _logo_bottom := 100.0
 var _bottom_box: VBoxContainer
 var _level_nodes := {}
 var _star_labels := {}
@@ -36,6 +38,7 @@ func _ready() -> void:
 
 func _build() -> void:
 	_build_top_bar()
+	_build_logo()
 	_build_map()
 	_build_bottom_bar()
 	# Overlays come last so they sit above the bars.
@@ -72,12 +75,28 @@ func _pill(parent: Control, colour: Color) -> Label:
 	return l
 
 
+## The title plaque sits above the level path.
+func _build_logo() -> void:
+	if not ResourceLoader.exists(LOGO_PATH):
+		return
+	var tex: Texture2D = load(LOGO_PATH)
+	var logo := TextureRect.new()
+	logo.texture = tex
+	logo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var height := LOGO_WIDTH * tex.get_height() / float(tex.get_width())
+	logo.position = Vector2((720.0 - LOGO_WIDTH) / 2.0, 92.0)
+	logo.size = Vector2(LOGO_WIDTH, height)
+	_logo_bottom = logo.position.y + height
+	add_child(logo)
+
+
 func _build_map() -> void:
 	_map_scroll = ScrollContainer.new()
-	_map_scroll.offset_top = 100.0
-	_map_scroll.offset_bottom = -250.0
 	_map_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_map_scroll.offset_top = 100.0
+	_map_scroll.offset_top = _logo_bottom + 12.0
 	_map_scroll.offset_bottom = -250.0
 	_map_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(_map_scroll)
