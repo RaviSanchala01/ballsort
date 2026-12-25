@@ -28,6 +28,8 @@ func _run() -> void:
 	GameManager.coins = 4500
 	GameManager.gems = 162
 	GameManager.highest_unlocked = 16
+	if OS.get_environment("STORE_SHOTS") == "1":
+		GameManager.removes_ads = true      # store screenshots: no banner gap
 	GameManager.best_stars = {1: 3, 2: 3, 3: 2, 4: 3, 5: 1, 6: 3, 7: 3, 8: 2, 9: 3, 10: 3, 11: 3, 12: 2, 13: 3, 14: 3, 15: 1}
 	_main = MainScript.new()
 	add_child(_main)
