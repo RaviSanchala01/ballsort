@@ -44,6 +44,20 @@ func _run() -> void:
 	await _shot("3_board_level16")
 
 	var board = _main._board
+	# Play most of the stored solution so some cords finish, then pick one up.
+	var steps: int = int(board.solution.size() * 0.75)
+	for i in steps:
+		var m = board.solution[i]
+		board._move(int(m[0]), int(m[1]))
+	await _wait(0.9)
+	for c in board.columns:
+		if not c.is_complete() and not c.beads.is_empty():
+			c.set_highlight(true)
+			break
+	var last = board.solution[steps]
+	board._move(int(last[0]), int(last[1]))
+	await _wait(0.25)
+	await _shot("3b_board_midgame")
 	GameManager.finish_level(true, board.par, board.par, 5.0, 900)
 	await _wait(0.5)
 	await _shot("4_win")

@@ -1,4 +1,6 @@
 extends Node2D
+
+const UI = preload("res://scripts/UI.gd")
 ## Gameplay controller. Builds the ropes for a level, handles tap-to-move and drag-and-drop
 ## (with a ghost preview), validates moves, keeps the undo history, runs combos and boosters,
 ## and reports win / fail to GameManager.
@@ -293,7 +295,7 @@ func _move(from: int, to: int) -> bool:
 	moves += 1
 	Feedback.vibrate(12)
 	if good:
-		_register_good_placement()
+		_register_good_placement(dst.position + dst.slot_position(dst.beads.size() - 1))
 	else:
 		combo = 0
 	src.sway(0.03)
@@ -305,7 +307,7 @@ func _move(from: int, to: int) -> bool:
 	return true
 
 
-func _register_good_placement() -> void:
+func _register_good_placement(at: Vector2) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	combo = combo + 1 if now - last_good_time <= COMBO_WINDOW else 1
 	last_good_time = now
@@ -315,6 +317,24 @@ func _register_good_placement() -> void:
 		ui.show_combo(combo, points)
 	score += points
 	Feedback.chime(combo)
+	_float_score(points, at)
+
+
+## "+50" that rises from the bead and fades, as in the design.
+func _float_score(points: int, at: Vector2) -> void:
+	var tag := Label.new()
+	tag.text = "+%d" % points
+	UI.style_text(tag, 34, Color("#ffe27a"), Color("#8a5a14"), 7)
+	tag.position = at + Vector2(-34, -bead_radius - 30)
+	tag.size = Vector2(68, 40)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.z_index = 10
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(tag)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(tag, "position:y", tag.position.y - 70.0, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(tag, "modulate:a", 0.0, 0.8).set_delay(0.25)
+	tw.chain().tween_callback(tag.queue_free)
 
 
 func _on_string_complete(col) -> void:
@@ -431,7 +451,29 @@ func _on_revive(seconds: float) -> void:
 
 # --- Drawing ----------------------------------------------------------------------
 
+## Soft light rays fanning out behind the board, plus a few glowing specks, like the
+## warm lit backdrop in the design. Drawn once per redraw; very cheap.
+func _draw_atmosphere() -> void:
+	var h := get_viewport_rect().size.y
+	var centre := Vector2(360, h * 0.42)
+	var rays := 14
+	for i in rays:
+		if i % 2 == 1:
+			continue
+		var a0 := TAU * float(i) / float(rays)
+		var a1 := TAU * float(i + 1) / float(rays)
+		draw_colored_polygon(PackedVector2Array([centre,
+			centre + Vector2(cos(a0), sin(a0)) * 1400.0,
+			centre + Vector2(cos(a1), sin(a1)) * 1400.0]), Color(1, 1, 1, 0.11))
+	draw_circle(centre, 260.0, Color(1, 0.97, 0.88, 0.10))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242                     # same specks every time
+	for i in 16:
+		var p := Vector2(rng.randf_range(20, 700), rng.randf_range(h * 0.12, h * 0.85))
+		draw_circle(p, rng.randf_range(3.0, 9.0), Color(1, 1, 1, rng.randf_range(0.18, 0.38)))
+
 func _draw() -> void:
+	_draw_atmosphere()
 	# Brass rod with turned ends, as in the design.
 	var brass := Color("#c08f33")
 	draw_line(Vector2(30, rod_y), Vector2(690, rod_y), brass.darkened(0.22), 22.0)

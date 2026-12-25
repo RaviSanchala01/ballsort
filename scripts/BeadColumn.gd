@@ -27,11 +27,13 @@ const ART_ROPE := "res://art/rope.png"
 const ART_COLLAR := "res://art/collar.png"
 const ART_KNOT := "res://art/knot.png"
 const ART_CORD_WIDTH := 15.0
+const WRAP_Y := -16.0          # local y of the rod line (the rod hangs 16 above the cords)
 
 var _rope: Sprite2D
 var _collar: Sprite2D
 var _knot: Sprite2D
 var _has_art := false
+var _badge: Node2D
 var _particles: CPUParticles2D
 var _sway_tween: Tween
 var _glow_tween: Tween
@@ -89,6 +91,12 @@ func _build_art() -> void:
 
 	_knot = _art_sprite(ART_KNOT, 38.0, Vector2(0, length + 2.0))
 	_collar = _art_sprite(ART_COLLAR, 30.0, Vector2(0, 4.0))
+	# Green tick on the rod once the cord is finished, above everything on the cord.
+	_badge = Node2D.new()
+	_badge.z_index = 3
+	_badge.position = Vector2(0, WRAP_Y)
+	_badge.draw.connect(_draw_badge)
+	add_child(_badge)
 	_tint_art()
 
 
@@ -107,8 +115,21 @@ func _art_sprite(path: String, width: float, pos: Vector2) -> Sprite2D:
 	return s
 
 
+func _draw_badge() -> void:
+	if not is_complete():
+		return
+	_badge.draw_circle(Vector2.ZERO, 21.0, Color(0.55, 1.0, 0.6, 0.35))   # soft glow
+	_badge.draw_circle(Vector2.ZERO, 18.0, Color.WHITE)
+	_badge.draw_circle(Vector2.ZERO, 15.5, Color("#2f9d4a"))
+	_badge.draw_circle(Vector2(0, -2), 13.0, Color("#55c96c"))
+	_badge.draw_circle(Vector2(-4, -7), 4.5, Color(1, 1, 1, 0.45))
+	_badge.draw_polyline(PackedVector2Array([Vector2(-7, 0), Vector2(-2, 6), Vector2(8, -6)]), Color.WHITE, 4.0, true)
+
+
 ## The rope and tassel are colourless art, so they take the cord's current tint.
 func _tint_art() -> void:
+	if _badge:
+		_badge.queue_redraw()
 	if not _has_art:
 		return
 	# The art is colourless, so tint it a little brighter than the flat cord colour.
@@ -227,23 +248,45 @@ func _set_glow(value: float) -> void:
 
 func _draw() -> void:
 	var rope := rope_colour()
-	if highlighted:
-		draw_rect(Rect2(-40, -10, 80, bottom_y + 80), Color(1, 1, 0.85, 0.18))
+	# Soft coloured column behind the beads: gold when picked, the cord's colour when done.
+	if highlighted or is_complete():
+		var top := slot_position(capacity - 1).y - bead_gap * 0.62
+		var pill := StyleBoxFlat.new()
+		pill.set_corner_radius_all(40)
+		pill.bg_color = Color(1.0, 0.86, 0.45, 0.30) if highlighted else rope.lightened(0.35)
+		if not highlighted:
+			pill.bg_color.a = 0.30
+		var half := bead_gap * 0.62
+		draw_style_box(pill, Rect2(-half, top, half * 2.0, bottom_y - top + bead_gap * 0.62))
 	if glow > 0.0:
 		draw_circle(slot_position(capacity - 1), 62.0, Color(1.0, 0.92, 0.45, 0.4 * glow))
-	if not _has_art:
+	if _has_art:
+		_draw_wrap(rope)
+	else:
 		# Braided cord: main colour with a lighter strand down the middle.
 		draw_line(Vector2.ZERO, Vector2(0, bottom_y + 30), rope.darkened(0.2), ROPE_WIDTH)
 		draw_line(Vector2(-2, 0), Vector2(-2, bottom_y + 30), rope.lightened(0.25), 2.0)
-		# Tassel at the bottom.
 		draw_colored_polygon(PackedVector2Array([
 			Vector2(-8, bottom_y + 30), Vector2(8, bottom_y + 30), Vector2(12, bottom_y + 58), Vector2(-12, bottom_y + 58),
 		]), rope)
-		# Brass cap.
 		draw_circle(Vector2.ZERO, 13.0, BRASS)
 		draw_circle(Vector2.ZERO, 7.0, BRASS.darkened(0.25))
-	# Completion check on the cap.
-	if is_complete():
-		var c := Vector2(0, -30)
-		draw_circle(c, 13.0, Color("#4fbf6a"))
-		draw_polyline(PackedVector2Array([c + Vector2(-6, 0), c + Vector2(-2, 5), c + Vector2(6, -5)]), Color.WHITE, 3.0)
+
+
+## The cord loops over the brass rod, as in the design, instead of starting under it.
+func _draw_wrap(rope: Color) -> void:
+	var c := Vector2(0, WRAP_Y)
+	var pts := PackedVector2Array()
+	for i in 21:
+		var a := PI + PI * float(i) / 20.0          # left side, over the top, right side
+		pts.append(c + Vector2(cos(a) * 13.0, sin(a) * 15.0))
+	pts.append(Vector2(9, 2))
+	pts.insert(0, Vector2(-9, 2))
+	draw_polyline(pts, rope.darkened(0.45), 11.0, true)
+	draw_polyline(pts, rope.lightened(0.12), 7.0, true)
+	# a few short dark strokes suggest the twist of the rope
+	for i in range(2, 20, 3):
+		var a := PI + PI * float(i) / 20.0
+		var p := c + Vector2(cos(a) * 13.0, sin(a) * 15.0)
+		var t := Vector2(-sin(a), cos(a)) * 3.0
+		draw_line(p - t + Vector2(0, -2), p + t + Vector2(0, 2), rope.darkened(0.35), 2.0, true)

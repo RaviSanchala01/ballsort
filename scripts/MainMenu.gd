@@ -133,8 +133,38 @@ func _draw_path() -> void:
 	var points := PackedVector2Array()
 	for n in range(1, GameManager.MAP_LEVELS + 1):
 		points.append(_node_centre(n))
-	_map_canvas.draw_polyline(points, Color("#c9a24a"), 12.0, true)
-	_map_canvas.draw_polyline(points, Color("#fff3c4"), 4.0, true)
+	_draw_clouds()
+	# Rope path: dark edge, warm body, then short twist marks along it.
+	_map_canvas.draw_polyline(points, Color("#7a4d1e"), 20.0, true)
+	_map_canvas.draw_polyline(points, Color("#c99a55"), 14.0, true)
+	for k in range(points.size() - 1):
+		var a: Vector2 = points[k]
+		var b: Vector2 = points[k + 1]
+		var d := (b - a).normalized()
+		var nrm := Vector2(-d.y, d.x)
+		var length := a.distance_to(b)
+		var t := 10.0
+		while t < length:
+			var p := a + d * t
+			_map_canvas.draw_line(p - nrm * 6.0 - d * 4.0, p + nrm * 6.0 + d * 4.0, Color("#8d5f2c"), 3.0, true)
+			t += 16.0
+	_map_canvas.draw_polyline(points, Color(1, 0.95, 0.8, 0.35), 3.0, true)
+
+
+## Soft clouds drifting beside the path, placed the same way every time.
+func _draw_clouds() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var h := _map_canvas.custom_minimum_size.y
+	var y := 120.0
+	while y < h:
+		var left := rng.randf() < 0.5
+		var x := rng.randf_range(40, 170) if left else rng.randf_range(550, 680)
+		var sc := rng.randf_range(0.7, 1.2)
+		var col := Color(1, 1, 1, 0.55)
+		for blob in [Vector3(0, 0, 34), Vector3(-34, 10, 24), Vector3(34, 10, 26), Vector3(14, -16, 26), Vector3(-14, -10, 22)]:
+			_map_canvas.draw_circle(Vector2(x + blob.x * sc, y + blob.y * sc), blob.z * sc, col)
+		y += rng.randf_range(260, 380)
 
 
 func _build_bottom_bar() -> void:

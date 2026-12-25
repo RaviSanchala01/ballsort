@@ -27,25 +27,89 @@ static func box(fill: Color, radius: int = 22) -> StyleBoxFlat:
 
 
 ## A solid button with rounded corners. `fill` is the normal colour; the states darken or fade it.
+## Glossy face from the shared texture, tinted to `fill`. Gradient, top shine, bottom
+## bevel and outline all come from art/ui_button.png, so every button matches.
+static func glossy(fill: Color, pressed: bool = false) -> StyleBox:
+	if not ResourceLoader.exists("res://art/ui_button.png"):
+		return box(fill)
+	var s := StyleBoxTexture.new()
+	s.texture = load("res://art/ui_button.png")
+	s.texture_margin_left = 30
+	s.texture_margin_right = 30
+	s.texture_margin_top = 30
+	s.texture_margin_bottom = 34
+	s.modulate_color = fill.darkened(0.12) if pressed else fill
+	s.content_margin_left = 18
+	s.content_margin_right = 18
+	s.content_margin_top = 12 if pressed else 8
+	s.content_margin_bottom = 14 if pressed else 18
+	return s
+
+
+## Soft framed card, tinted to `fill`.
+static func glossy_panel(fill: Color, margin: int = 24) -> StyleBox:
+	if not ResourceLoader.exists("res://art/ui_panel.png"):
+		var f := box(fill, 28)
+		f.set_content_margin_all(margin)
+		return f
+	var s := StyleBoxTexture.new()
+	s.texture = load("res://art/ui_panel.png")
+	s.set_texture_margin_all(32)
+	s.modulate_color = fill
+	s.set_content_margin_all(margin)
+	return s
+
+
+## Big chunky text, as in the mockups: light letters with a dark outline and a drop shadow.
+static func style_text(c: Control, size: int, colour: Color, outline: Color, outline_size: int = 7) -> void:
+	c.add_theme_font_size_override("font_size", size)
+	c.add_theme_color_override("font_color", colour)
+	c.add_theme_color_override("font_outline_color", outline)
+	c.add_theme_constant_override("outline_size", outline_size)
+	c.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.3))
+	c.add_theme_constant_override("shadow_offset_y", 3)
+	c.add_theme_constant_override("shadow_offset_x", 0)
+
+
+## A glossy button. `fill` is the normal colour; pressed sinks it a little.
 static func button(text: String, fill: Color, font_size: int = 28, min_size: Vector2 = Vector2(360, 84)) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = min_size
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.add_theme_font_size_override("font_size", font_size)
-	b.add_theme_color_override("font_color", Color.WHITE)
-	b.add_theme_color_override("font_hover_color", Color.WHITE)
-	b.add_theme_color_override("font_pressed_color", Color.WHITE)
-	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.6))
-	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.25))
-	b.add_theme_constant_override("outline_size", 3)
-	b.add_theme_stylebox_override("normal", box(fill))
-	b.add_theme_stylebox_override("hover", box(fill.lightened(0.08)))
-	b.add_theme_stylebox_override("pressed", _pressed_box(fill))
-	b.add_theme_stylebox_override("disabled", box(GREY))
-	b.add_theme_stylebox_override("focus", box(fill))
+	style_text(b, font_size, Color.WHITE, fill.darkened(0.55), maxi(4, font_size / 5))
+	for state in ["font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(state, Color.WHITE)
+	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.75))
+	b.add_theme_stylebox_override("normal", glossy(fill))
+	b.add_theme_stylebox_override("hover", glossy(fill.lightened(0.06)))
+	b.add_theme_stylebox_override("pressed", glossy(fill, true))
+	b.add_theme_stylebox_override("focus", glossy(fill))
+	b.add_theme_stylebox_override("disabled", glossy(GREY))
+	add_shine(b)
 	return b
+
+
+## White highlight across the top of a button. A separate layer, so it stays white
+## whatever colour the button is tinted.
+static func add_shine(b: Control) -> void:
+	if not ResourceLoader.exists("res://art/ui_shine.png"):
+		return
+	var shine := NinePatchRect.new()
+	shine.texture = load("res://art/ui_shine.png")
+	shine.patch_margin_left = 18
+	shine.patch_margin_right = 18
+	shine.patch_margin_top = 14
+	shine.patch_margin_bottom = 4
+	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shine.anchor_right = 1.0
+	shine.anchor_bottom = 0.42
+	shine.offset_left = 9
+	shine.offset_right = -9
+	shine.offset_top = 6
+	b.add_child(shine)
+	b.move_child(shine, 0)
 
 
 static func _pressed_box(fill: Color) -> StyleBoxFlat:
@@ -54,41 +118,40 @@ static func _pressed_box(fill: Color) -> StyleBoxFlat:
 	return s
 
 
-## Circular level node. `current` adds a bright ring.
+## Round 3D level button, like the gold buttons on the mockup's level path.
+## `current` adds a bright ring so the next level stands out.
 static func circle(text: String, fill: Color, diameter: float, current: bool) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(diameter, diameter)
-	b.size = Vector2(diameter, diameter)
-	b.add_theme_font_size_override("font_size", 30)
-	b.add_theme_color_override("font_color", Color.WHITE)
-	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.7))
-	var r := int(diameter / 2.0)
-	var normal := box(fill, r)
-	normal.border_width_bottom = 6
-	normal.border_color = fill.darkened(0.3)
+	var height := diameter * 1.094          # the texture includes the rim below the face
+	b.custom_minimum_size = Vector2(diameter, height)
+	b.size = Vector2(diameter, height)
+	style_text(b, int(diameter * 0.34), Color.WHITE, fill.darkened(0.55), 6)
+	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.85))
+	var face: StyleBox
+	if ResourceLoader.exists("res://art/ui_coin.png"):
+		var t := StyleBoxTexture.new()
+		t.texture = load("res://art/ui_coin.png")
+		t.modulate_color = fill.lightened(0.22)
+		t.content_margin_bottom = height - diameter + 4
+		face = t
+	else:
+		face = box(fill, int(diameter / 2.0))
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(state, face)
 	if current:
-		normal.border_width_top = 4
-		normal.border_width_left = 4
-		normal.border_width_right = 4
-		normal.border_color = Color("#fff3b0")
-	b.add_theme_stylebox_override("normal", normal)
-	b.add_theme_stylebox_override("hover", normal)
-	b.add_theme_stylebox_override("pressed", normal)
-	b.add_theme_stylebox_override("focus", normal)
-	b.add_theme_stylebox_override("disabled", box(GREY, r))
+		var ring := Control.new()
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		ring.draw.connect(func():
+			ring.draw_arc(Vector2(diameter / 2.0, diameter / 2.0), diameter / 2.0 + 6.0, 0, TAU, 48, Color("#fff3b0"), 5.0, true))
+		b.add_child(ring)
 	return b
 
 
 static func panel(fill: Color = CREAM, radius: int = 30, margin: int = 28) -> PanelContainer:
 	var p := PanelContainer.new()
-	var s := StyleBoxFlat.new()
-	s.bg_color = fill
-	s.set_corner_radius_all(radius)
-	s.set_content_margin_all(margin)
-	s.shadow_color = Color(0, 0, 0, 0.25)
-	s.shadow_size = 10
-	p.add_theme_stylebox_override("panel", s)
+	p.add_theme_stylebox_override("panel", glossy_panel(fill, margin))
 	return p
 
 

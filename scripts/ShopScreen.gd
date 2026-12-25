@@ -6,6 +6,7 @@ signal closed
 
 var _root_box: VBoxContainer
 
+const BeadScript = preload("res://scripts/Bead.gd")
 const UI = preload("res://scripts/UI.gd")
 const Catalog = preload("res://scripts/Catalog.gd")
 
@@ -94,13 +95,19 @@ func refresh() -> void:
 	_coins_label.text = "%s coins" % GameManager.coins
 	_gems_label.text = "%s gems" % GameManager.gems
 	for id in _tab_buttons:
-		_tab_buttons[id].add_theme_stylebox_override("normal", UI.box(UI.GOLD if id == _tab else UI.BROWN))
+		_tab_buttons[id].add_theme_stylebox_override("normal", UI.glossy(UI.GOLD if id == _tab else UI.BROWN, false))
 	for child in _content.get_children():
 		child.queue_free()
 	match _tab:
 		"cords":
+			var grid := GridContainer.new()
+			grid.columns = 2
+			grid.add_theme_constant_override("h_separation", 16)
+			grid.add_theme_constant_override("v_separation", 16)
+			grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_content.add_child(grid)
 			for id in Catalog.SKINS:
-				_content.add_child(_skin_row(id))
+				grid.add_child(_skin_card(id))
 		"boosters":
 			_content.add_child(_free_coins_row())
 			for id in Catalog.BOOSTERS:
@@ -149,6 +156,61 @@ func _skin_row(id: String) -> PanelContainer:
 	button.disabled = id == GameManager.equipped_skin
 	button.pressed.connect(func(): _on_skin(id))
 	return _row(item.name, "Bead colours", swatch, button)
+
+
+## One illustrated card per bead set: three real beads on a little cord, the name,
+## then a price chip or Equip button. Equipped card gets a gold frame.
+func _skin_card(id: String) -> PanelContainer:
+	var item: Dictionary = Catalog.SKINS[id]
+	var palette: Array = Catalog.palette(id)
+	var equipped: bool = id == GameManager.equipped_skin
+	var owned := GameManager.owns_skin(id)
+	var card := PanelContainer.new()
+	var style := UI.glossy_panel(UI.GOLD if equipped else UI.CREAM, 18)
+	card.add_theme_stylebox_override("panel", style)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	card.add_child(box)
+
+	var art := Control.new()
+	art.custom_minimum_size = Vector2(0, 150)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(art)
+	var classic := id == "classic"
+	for i in 3:
+		var colour_id: int = [4, 1, 5][i]
+		var path := "res://art/%s%s.png" % ["bead_" if classic else "beadgrey_", BeadScript.SPRITE_NAMES[colour_id]]
+		var tr := TextureRect.new()
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		if ResourceLoader.exists(path):
+			tr.texture = load(path)
+		if not classic:
+			tr.modulate = palette[colour_id % palette.size()]
+		tr.size = Vector2(78, 78)
+		tr.set_meta("slot", i)
+		art.add_child(tr)
+	art.draw.connect(func():
+		var mid := art.size.x / 2.0
+		art.draw_line(Vector2(mid, 4), Vector2(mid, art.size.y - 4), Color("#8a5a2b"), 6.0, true))
+	art.resized.connect(func():
+		for child in art.get_children():
+			var slot: int = child.get_meta("slot")
+			child.position = Vector2(art.size.x / 2.0 - 39 + (slot - 1) * 10, 2 + slot * 48 - 2)
+		art.queue_redraw())
+
+	var name_label := UI.label(item.name, 24, UI.INK)
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(name_label)
+	var text := "EQUIPPED" if equipped else ("EQUIP" if owned else _price_text(item))
+	var colour := UI.GREEN if owned else (UI.PURPLE if str(item.currency) == "gems" else UI.GOLD)
+	var button := UI.button(text, colour, 22, Vector2(0, 64))
+	button.disabled = equipped
+	button.pressed.connect(func(): _on_skin(id))
+	box.add_child(button)
+	return card
 
 
 ## Watch a short video for coins, a few times a day.
