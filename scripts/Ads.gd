@@ -15,7 +15,9 @@ const MAX_PER_DAY_CAP := 40          # never more than this many full-screen ads
 const TEST_AD_SECONDS := 3
 const SIGNAL_TIMEOUT := 30.0         # if the SDK never answers, let the player carry on
 const SDK_START_DELAY := 1.5         # seconds after launch before the ads SDK is started
-const BANNER_RESERVE := 78.0         # design units kept clear so a banner covers no buttons
+const BANNER_DP := 62.0              # tallest anchored banner on a phone, in Android dp
+const BANNER_RESERVE := 124.0        # fallback space (design units) when the screen density is unknown
+const COVER_SECONDS := 2.5           # longest the "ad is opening" cover stays up
 
 ## AdMob IDs. Release builds use Ball Sort's real units; debug builds use Google's public
 ## sample units, so testing never earns money and can't break the live units.
@@ -107,7 +109,7 @@ func banner_allowed(screen: String) -> bool:
 	if GameManager.highest_unlocked < LiveOps.int_value("ads.banner.startLevel", 2):
 		return false
 	if screen == "game":
-		return LiveOps.string_value("ads.banner.screens", "menus") == "menus_and_game"
+		return LiveOps.string_value("ads.banner.screens", "menus_and_game") == "menus_and_game"
 	return screen != ""
 
 
@@ -124,7 +126,18 @@ func update_banner(screen: String) -> void:
 
 ## Space a screen should keep free at the bottom, so a banner covers nothing.
 func banner_space(screen: String) -> float:
-	return BANNER_RESERVE if banner_allowed(screen) else 0.0
+	return banner_reserve() if banner_allowed(screen) else 0.0
+
+
+## Banner height in design units (720 wide). A banner is up to 62 dp tall, and how many
+## design units a dp covers depends on the phone's width, so this is worked out per phone.
+static func banner_reserve() -> float:
+	var dpi := DisplayServer.screen_get_dpi()
+	var width_px := float(DisplayServer.window_get_size().x)
+	if dpi <= 0 or width_px <= 0.0 or OS.get_name() != "Android":
+		return BANNER_RESERVE
+	var width_dp := width_px / (float(dpi) / 160.0)
+	return clampf(BANNER_DP * 720.0 / width_dp, 90.0, 140.0) + 6.0
 
 
 # --- App open -----------------------------------------------------------------
@@ -184,7 +197,7 @@ func interstitial_due(level: int, now_unix: float) -> bool:
 		return false
 	if GameManager.is_payer() and LiveOps.bool_value("ads.payersNoInterstitials", true):
 		return false
-	if level < LiveOps.int_value("ads.interstitial.startLevel", 5):
+	if level < LiveOps.int_value("ads.interstitial.startLevel", 3):
 		return false
 	if now_unix - _last_shown_unix < gap_for(GameManager.install_days()):
 		return false
@@ -222,6 +235,7 @@ func show_interstitial_then(level: int, done: Callable) -> void:
 			return
 		_count_shown()
 		_arm(done)
+		_show_cover("Advertisement")
 		if not _native.showInterstitial():
 			_fire()
 		return
@@ -240,6 +254,7 @@ func show_rewarded(reason: String, on_reward: Callable) -> void:
 			_notice("No video is ready just now. Please try again in a moment.")
 			return
 		_arm(on_reward)
+		_show_cover("Loading video...")
 		if not _native.showRewarded():
 			_disarm()
 			_notice("The video could not be shown.")
@@ -261,12 +276,43 @@ func _arm(done: Callable) -> void:
 func _disarm() -> void:
 	_pending = Callable()
 	_pending_id += 1
+	_hide_cover()
+
+
+var _cover: CanvasLayer = null
+
+## Covers the game the moment an ad is tapped, so the tap answers at once while Android
+## opens the ad (that takes about a second on most phones). Removed when the ad closes,
+## or after COVER_SECONDS, whichever is first.
+func _show_cover(text: String) -> void:
+	_hide_cover()
+	_cover = CanvasLayer.new()
+	_cover.layer = 70
+	get_tree().root.add_child(_cover)
+	var root := UI.screen_root(_cover)
+	var bg := ColorRect.new()
+	bg.color = Color(0.04, 0.04, 0.06, 0.9)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(bg)
+	root.add_child(UI.centred(UI.label(text, 34, Color.WHITE)))
+	var mine := _cover
+	get_tree().create_timer(COVER_SECONDS).timeout.connect(func():
+		if _cover == mine:
+			_hide_cover())
+
+
+func _hide_cover() -> void:
+	if _cover and is_instance_valid(_cover):
+		_cover.queue_free()
+	_cover = null
 
 
 ## Runs the armed callback once, if it is still armed.
 func _fire() -> void:
 	var callback := _pending
 	_disarm()
+	_hide_cover()
 	if callback.is_valid():
 		callback.call()
 

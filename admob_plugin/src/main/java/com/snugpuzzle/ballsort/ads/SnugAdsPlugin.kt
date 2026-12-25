@@ -6,6 +6,7 @@ import android.util.Log
 import android.view.Gravity
 import android.widget.FrameLayout
 import com.google.android.gms.ads.AdError
+import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
@@ -111,6 +112,7 @@ class SnugAdsPlugin(godot: Godot) : GodotPlugin(godot) {
                 object : InterstitialAdLoadCallback() {
                     override fun onAdLoaded(ad: InterstitialAd) {
                         interstitial = ad
+                        Log.i(TAG, "interstitial loaded")
                     }
 
                     override fun onAdFailedToLoad(error: LoadAdError) {
@@ -157,6 +159,7 @@ class SnugAdsPlugin(godot: Godot) : GodotPlugin(godot) {
             RewardedAd.load(host, unitId, AdRequest.Builder().build(),
                 object : RewardedAdLoadCallback() {
                     override fun onAdLoaded(ad: RewardedAd) {
+                        Log.i(TAG, "reward video loaded")
                         rewarded = ad
                     }
 
@@ -195,6 +198,12 @@ class SnugAdsPlugin(godot: Godot) : GodotPlugin(godot) {
                     FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.WRAP_CONTENT,
                     Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+                view.adListener = object : AdListener() {
+                    override fun onAdLoaded() { Log.i(TAG, "banner loaded") }
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        Log.w(TAG, "banner failed to load: ${error.message}")
+                    }
+                }
                 holder.addView(view, params)
                 view.loadAd(AdRequest.Builder().build())
                 banner = view
@@ -231,6 +240,7 @@ class SnugAdsPlugin(godot: Godot) : GodotPlugin(godot) {
             AppOpenAd.load(host, unitId, AdRequest.Builder().build(),
                 object : AppOpenAd.AppOpenAdLoadCallback() {
                     override fun onAdLoaded(ad: AppOpenAd) {
+                        Log.i(TAG, "app open loaded")
                         appOpen = ad
                         appOpenLoadedAt = System.currentTimeMillis()
                     }

@@ -182,9 +182,9 @@ func _test_ads() -> void:
 	GameManager.highest_unlocked = 9
 	GameManager.removes_ads = false
 	check("banner shows on the menu", Ads.banner_allowed("menu"))
-	check("banner stays off the board by default", not Ads.banner_allowed("game"))
+	check("banner shows on the board by default", Ads.banner_allowed("game"))
 	check("menu keeps space clear for the banner", Ads.banner_space("menu") > 0.0)
-	check("the board keeps no space for a banner", Ads.banner_space("game") == 0.0)
+	check("the board keeps space clear for the banner", Ads.banner_space("game") > 0.0)
 	GameManager.removes_ads = true
 	check("no banner once ads are removed", not Ads.banner_allowed("menu"))
 	GameManager.removes_ads = false

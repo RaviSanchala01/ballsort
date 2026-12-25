@@ -69,9 +69,10 @@ func _measure_screen() -> void:
 	var height := get_viewport_rect().size.y
 	if height < 100.0:
 		height = 1280.0
+	var banner := Ads.banner_space("game")
 	rod_y = height * ROD_FRACTION
 	top_y = rod_y + 16.0
-	cord_bottom = height * FLOOR_FRACTION - top_y
+	cord_bottom = (height - banner) * FLOOR_FRACTION - top_y
 
 
 ## Builds the level. Call after the board is in the scene tree.

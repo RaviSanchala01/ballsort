@@ -18,7 +18,7 @@ const TIMEOUT_SECONDS := 5.0
 const DEFAULTS := {
 	"liveops.enabled": true,
 	"ads.interstitial.enabled": true,
-	"ads.interstitial.startLevel": 5,
+	"ads.interstitial.startLevel": 3,
 	"ads.interstitial.gapNew": 120,
 	"ads.interstitial.gapWeek": 90,
 	"ads.interstitial.gapLoyal": 60,
@@ -26,7 +26,7 @@ const DEFAULTS := {
 	"ads.payersNoInterstitials": true,
 	"ads.banner.enabled": true,
 	"ads.banner.startLevel": 2,
-	"ads.banner.screens": "menus",
+	"ads.banner.screens": "menus_and_game",
 	"ads.appOpen.enabled": true,
 	"ads.appOpen.hoursAway": 4,
 	"ads.appOpen.startLevel": 3,

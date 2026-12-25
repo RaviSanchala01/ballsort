@@ -266,8 +266,9 @@ func _build_booster_tray() -> void:
 	tray.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	tray.offset_left = 16
 	tray.offset_right = -16
-	tray.offset_top = -150
-	tray.offset_bottom = -22
+	var banner := Ads.banner_space("game")      # banner sits under the tray
+	tray.offset_top = -150 - banner
+	tray.offset_bottom = -22 - banner
 	_root.add_child(tray)
 
 	var row := HBoxContainer.new()
